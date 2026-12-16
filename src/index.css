@@ -1,37 +1,136 @@
 @import "tailwindcss";
 
+/*
+ * Pond-inspired design token system (from raphaelsalaja/pond @pond/theme)
+ * paired with Loire-Atlantique botanical forest-green accent & cartography palette.
+ */
+:root,
+[data-theme="light"] {
+  --ds-background-primary: #ffffff;
+  --ds-background-secondary: #f7f7f7;
+  --ds-background-tertiary: #eeeeee;
+  --ds-background-elevated: #ffffff;
+  --ds-background-inverse: #1b1b1b;
+
+  --ds-surface-primary: rgba(5, 5, 5, 0.032);
+  --ds-surface-secondary: rgba(2, 2, 2, 0.062);
+  --ds-surface-tertiary: rgba(0, 0, 0, 0.098);
+
+  --ds-border-subtle: rgba(0, 0, 0, 0.088);
+  --ds-border-strong: rgba(0, 0, 0, 0.145);
+
+  --ds-foreground-primary: #1b1b1b;
+  --ds-foreground-secondary: #393939;
+  --ds-foreground-tertiary: #666666;
+  --ds-foreground-inverse: #ffffff;
+
+  /* Botanical Loire-Atlantique accent inside Pond monochrome workspace */
+  --ds-accent: #1f5a38;
+  --ds-accent-hover: #164229;
+  --ds-accent-foreground: #1f5a38;
+  --ds-accent-tint: rgba(31, 90, 56, 0.11);
+  --ds-accent-border: rgba(31, 90, 56, 0.42);
+  --ds-accent-contrast: #ffffff;
+
+  --ds-media-badge-bg: rgba(15, 18, 16, 0.72);
+  --ds-media-badge-fg: rgba(255, 255, 255, 0.92);
+
+  --ds-shadow-window: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 1px var(--ds-border-subtle);
+  --ds-shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--ds-border-subtle);
+
+  --ds-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+  --ds-font-editorial: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --ds-font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --ds-background-primary: #0e0f0e;
+  --ds-background-secondary: #151715;
+  --ds-background-tertiary: #1d201d;
+  --ds-background-elevated: #1c1f1c;
+  --ds-background-inverse: #eeeeee;
+
+  --ds-surface-primary: rgba(255, 255, 255, 0.032);
+  --ds-surface-secondary: rgba(255, 255, 255, 0.068);
+  --ds-surface-tertiary: rgba(255, 255, 255, 0.11);
+
+  --ds-border-subtle: rgba(255, 255, 255, 0.082);
+  --ds-border-strong: rgba(255, 255, 255, 0.14);
+
+  --ds-foreground-primary: #eeeeee;
+  --ds-foreground-secondary: #c2c5c3;
+  --ds-foreground-tertiary: #8d938f;
+  --ds-foreground-inverse: #0e0f0e;
+
+  --ds-accent: #39a96b;
+  --ds-accent-hover: #47bc7a;
+  --ds-accent-foreground: #55cc89;
+  --ds-accent-tint: rgba(57, 169, 107, 0.18);
+  --ds-accent-border: rgba(57, 169, 107, 0.45);
+  --ds-accent-contrast: #08180f;
+
+  --ds-media-badge-bg: rgba(10, 12, 11, 0.78);
+  --ds-media-badge-fg: rgba(255, 255, 255, 0.92);
+
+  --ds-shadow-window: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--ds-border-subtle);
+  --ds-shadow-popover: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--ds-border-strong);
+
+  color-scheme: dark;
+}
+
 @layer base {
-  :root {
-    --bg-canvas: #ffffff;
-    --bg-paper: #f7faf8;
-    --map-land-neighbor: #cde2cc;
-    --map-land-dept: #f2f7f3;
-    --map-land-hover: #e5f0e7;
-    --map-land-active: #d7e9dc;
-    --map-water: #dcece2;
-    --map-contour: #2c5e3b;
-    --map-internal-border: #7b9a85;
-    --accent: #1f5a38;
-    --accent-hover: #164229;
-    --accent-soft: #e8f3eb;
-    --ink: #14261c;
-    --ink-muted: #4b6355;
-    --border-hairline: #dde7df;
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--ds-font-sans);
+    background-color: var(--ds-background-secondary);
+    color: var(--ds-foreground-primary);
+    font-size: 13px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
   }
 
-  html {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    color: var(--ink);
-    background-color: var(--bg-canvas);
-    scroll-behavior: smooth;
+  ::selection {
+    background-color: var(--ds-accent-tint);
+    color: var(--ds-accent-foreground);
   }
 }
 
 .font-editorial {
-  font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+  font-family: var(--ds-font-editorial);
 }
 
-/* Hide scrollbars cleanly for Airbnb horizontal category strip */
+.font-mono-pond {
+  font-family: var(--ds-font-mono);
+}
+
+.tabular-nums-pond {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle Pond-style scrollbars */
+.pond-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-border-strong) transparent;
+}
+.pond-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.pond-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.pond-scroll::-webkit-scrollbar-thumb {
+  background: var(--ds-border-strong);
+  border-radius: 9999px;
+}
+.pond-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--ds-foreground-tertiary);
+}
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -40,16 +139,15 @@
   display: none;
 }
 
-/* Smooth focus ring for RGAA accessibility */
 .focus-ring:focus-visible {
-  outline: 2px solid #1f5a38;
-  outline-offset: 2px;
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 1px;
 }
 
 @keyframes popoverIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translateY(4px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -58,5 +156,5 @@
 }
 
 .animate-popover {
-  animation: popoverIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: popoverIn 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
