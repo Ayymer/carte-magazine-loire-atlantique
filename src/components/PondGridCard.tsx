@@ -1,67 +1,41 @@
 import React from 'react';
-import { Compass, Headphones, Image as ImageIcon, Sparkles, Clock } from 'lucide-react';
 import type { Article } from '../data/articles';
 
 interface PondGridCardProps {
   article: Article;
-  isSelected: boolean;
   isHovered: boolean;
-  compact?: boolean;
-  onSelect: () => void;
-  onOpenReader: () => void;
+  onOpen: () => void;
   onHoverChange: (hovered: boolean) => void;
-  cardRef?: (el: HTMLElement | null) => void;
 }
 
 export const PondGridCard: React.FC<PondGridCardProps> = ({
   article,
-  isSelected,
   isHovered,
-  compact = false,
-  onSelect,
-  onOpenReader,
+  onOpen,
   onHoverChange,
-  cardRef,
 }) => {
-  const badgeText =
-    article.pinTone === 'audio'
-      ? 'AUDIO'
-      : article.pinTone === 'images'
-        ? 'IMAGES'
-        : article.pinTone === 'pratique'
-          ? 'PRATIQUE'
-          : `${article.readingMinutes} MIN`;
-
   return (
     <article
-      ref={cardRef}
       tabIndex={0}
       role="button"
-      aria-pressed={isSelected}
-      aria-label={`${article.title} — ${article.commune} (${article.delegationLabel})`}
+      aria-label={`Lire : ${article.title} (${article.commune})`}
       onMouseEnter={() => onHoverChange(true)}
       onMouseLeave={() => onHoverChange(false)}
-      onClick={onSelect}
-      onDoubleClick={onOpenReader}
+      onClick={onOpen}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onOpenReader();
-        } else if (e.key === ' ') {
-          e.preventDefault();
-          onSelect();
+          onOpen();
         }
       }}
       className="focus-ring group flex cursor-pointer flex-col rounded-[10px] outline-none"
     >
-      {/* Pond-signature rounded photo thumbnail frame with selection ring */}
+      {/* Pure real photo frame with Pond tactile ring */}
       <div
         className={`relative aspect-[4/3] w-full overflow-hidden rounded-[9px] bg-[var(--ds-surface-secondary)] transition-all duration-150 ${
-          isSelected
+          isHovered
             ? 'ring-[2px] ring-[var(--ds-accent)] ring-offset-[2px] ring-offset-[var(--ds-background-primary)]'
-            : isHovered
-              ? 'ring-[1px] ring-[var(--ds-border-strong)]'
-              : 'ring-[1px] ring-[var(--ds-border-subtle)]'
+            : 'ring-[1px] ring-[var(--ds-border-subtle)]'
         }`}
       >
         <img
@@ -72,42 +46,13 @@ export const PondGridCard: React.FC<PondGridCardProps> = ({
             article.imagePosition ?? 'object-center'
           }`}
         />
-
-        {/* Top-left Pond monospace format pill badge */}
-        <span
-          className="font-mono-pond pointer-events-none absolute left-2 top-2 rounded-[5px] px-1.5 py-[2px] text-[9.5px] font-medium tracking-[0.04em] backdrop-blur-xs"
-          style={{
-            backgroundColor: 'var(--ds-media-badge-bg)',
-            color: 'var(--ds-media-badge-fg)',
-          }}
-        >
-          {badgeText}
-        </span>
-
-        {/* Bottom-right Pond-style category/flagship mark */}
-        <span
-          title={article.isFlagship ? 'Parcours 10 min · Récit phare N° 195' : article.rubrique}
-          className="pointer-events-none absolute bottom-2 right-2 flex h-[22px] w-[22px] items-center justify-center rounded-[6px] bg-white/95 text-[#1F5A38] shadow-[0_1px_4px_rgba(0,0,0,0.22)]"
-        >
-          {article.isFlagship ? (
-            <Compass className="h-3 w-3" />
-          ) : article.pinTone === 'audio' ? (
-            <Headphones className="h-3 w-3" />
-          ) : article.pinTone === 'images' ? (
-            <ImageIcon className="h-3 w-3" />
-          ) : article.pinTone === 'pratique' ? (
-            <Sparkles className="h-3 w-3" />
-          ) : (
-            <Clock className="h-3 w-3" />
-          )}
-        </span>
       </div>
 
-      {/* Pond-signature centered 2-line caption */}
-      <div className={`px-1 text-center ${compact ? 'mt-1.5' : 'mt-2'}`}>
+      {/* Minimal 2-line centered caption: Title + Commune only */}
+      <div className="mt-2 px-1 text-center">
         <h3
-          className={`truncate text-[12px] leading-[16px] font-medium transition-colors ${
-            isSelected
+          className={`truncate text-[12.5px] leading-[17px] font-medium transition-colors ${
+            isHovered
               ? 'text-[var(--ds-accent-foreground)]'
               : 'text-[var(--ds-foreground-primary)]'
           }`}
@@ -115,8 +60,8 @@ export const PondGridCard: React.FC<PondGridCardProps> = ({
         >
           {article.title}
         </h3>
-        <p className="mt-[1px] truncate text-[11px] leading-[15px] text-[var(--ds-foreground-tertiary)]">
-          {article.commune} · {article.pageRef}
+        <p className="mt-[1px] truncate text-[11.5px] leading-[15px] text-[var(--ds-foreground-tertiary)]">
+          {article.commune}
         </p>
       </div>
     </article>

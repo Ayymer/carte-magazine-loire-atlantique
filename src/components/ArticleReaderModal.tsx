@@ -235,14 +235,10 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
         )}
 
         {/* Top Modal Controls */}
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--ds-border-subtle)] px-5 py-3.5 sm:px-7">
-          <div className="flex min-w-0 items-center gap-2 text-[12.5px] text-[var(--ds-foreground-tertiary)]">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--ds-border-subtle)] px-5 py-3 sm:px-7">
+          <div className="flex min-w-0 items-center gap-2 text-[12.5px]">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--ds-accent-foreground)]" />
             <span className="truncate font-semibold text-[var(--ds-foreground-primary)]">{article.commune}</span>
-            <span aria-hidden="true">·</span>
-            <span className="truncate">{article.delegationLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-pond shrink-0 text-[11px]">{article.pageRef}</span>
           </div>
 
           <button
@@ -262,19 +258,6 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
         {/* Scrollable Editorial Content */}
         <div ref={scrollRef} className="pond-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2 text-[12px]">
-              <span className="rounded-full bg-[var(--ds-accent-tint)] px-2.5 py-0.5 font-semibold text-[var(--ds-accent-foreground)]">
-                {article.rubrique}
-              </span>
-              <span className="text-[var(--ds-foreground-tertiary)]">
-                {article.issueNumber} ({article.pageRef}) · {article.publishedDate}
-              </span>
-              <span aria-hidden="true" className="text-[var(--ds-border-strong)]">
-                •
-              </span>
-              <span className="text-[var(--ds-foreground-tertiary)]">{article.authorCredit}</span>
-            </div>
-
             <h2
               id="reader-article-title"
               className="font-editorial text-[26px] leading-[1.18] font-semibold tracking-[-0.015em] text-[var(--ds-foreground-primary)] sm:text-[32px]"
@@ -286,20 +269,14 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
               {article.localQuestion}
             </p>
 
-            {/* Real Editorial Photograph from MAG #195 */}
-            <figure className="overflow-hidden rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-secondary)]">
-              <div className="aspect-[16/9] w-full overflow-hidden">
-                <img
-                  src={article.imageUrl}
-                  alt={article.title}
-                  className={`h-full w-full object-cover ${article.imagePosition ?? 'object-center'}`}
-                />
-              </div>
-              <figcaption className="flex items-center justify-between px-3.5 py-2 text-[11.5px] text-[var(--ds-foreground-tertiary)]">
-                <span>{article.commune} · {article.delegationLabel}</span>
-                <span>{article.photoCredit}</span>
-              </figcaption>
-            </figure>
+            {/* Clean Editorial Photo */}
+            <div className="aspect-[16/9] w-full overflow-hidden rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-secondary)]">
+              <img
+                src={article.imageUrl}
+                alt={article.title}
+                className={`h-full w-full object-cover ${article.imagePosition ?? 'object-center'}`}
+              />
+            </div>
           </div>
 
           {/* 3 Reading Modes Tab Switcher */}
@@ -445,15 +422,8 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                   <p className="font-editorial text-[19px] italic leading-[1.5] text-[var(--ds-foreground-primary)]">
                     {article.quote.text}
                   </p>
-                  <footer className="mt-2 text-[13px] font-medium text-[var(--ds-foreground-tertiary)]">
-                    — {article.quote.author}
-                  </footer>
                 </blockquote>
               )}
-
-              <div className="rounded-xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-4 py-3 text-[12.5px] text-[var(--ds-foreground-tertiary)]">
-                Publié dans <strong className="font-semibold text-[var(--ds-foreground-primary)]">Loire-Atlantique, le magazine du Département</strong> ({article.issueNumber}, {article.pageRef}, {article.publishedDate}) · {article.authorCredit}.
-              </div>
             </section>
           )}
 
