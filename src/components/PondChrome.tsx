@@ -7,7 +7,6 @@ import {
   LayoutGrid,
   Map as MapIcon,
   Moon,
-  PanelLeft,
   PanelRight,
   Search,
   Sun,
@@ -16,8 +15,6 @@ import {
 export type WorkspaceViewMode = 'grid' | 'split' | 'map';
 
 interface PondChromeProps {
-  sidebarOpen: boolean;
-  onToggleSidebar: () => void;
   inspectorOpen: boolean;
   onToggleInspector: () => void;
   canGoBack: boolean;
@@ -35,8 +32,6 @@ interface PondChromeProps {
 }
 
 export const PondChrome: React.FC<PondChromeProps> = ({
-  sidebarOpen,
-  onToggleSidebar,
   inspectorOpen,
   onToggleInspector,
   canGoBack,
@@ -54,30 +49,13 @@ export const PondChrome: React.FC<PondChromeProps> = ({
 }) => {
   return (
     <header className="flex h-[42px] shrink-0 select-none items-center justify-between gap-2 px-3 text-[13px] text-[var(--ds-foreground-secondary)]">
-      {/* Left: Window controls + History + Quick Actions + Breadcrumb */}
+      {/* Left: Traffic lights + History + Quick Actions + Breadcrumb */}
       <div className="flex min-w-0 items-center gap-1">
-        {/* Subtle decorative desktop traffic lights on lg+ (Pond frameless aesthetic) */}
         <div className="mr-2.5 hidden items-center gap-[7px] lg:flex" aria-hidden="true">
           <span className="h-[11px] w-[11px] rounded-full bg-[var(--ds-border-strong)]" />
           <span className="h-[11px] w-[11px] rounded-full bg-[var(--ds-border-strong)]" />
           <span className="h-[11px] w-[11px] rounded-full bg-[var(--ds-border-strong)]" />
         </div>
-
-        {/* Toggle Left Sidebar */}
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          aria-label={sidebarOpen ? 'Masquer la barre latérale' : 'Afficher la barre latérale'}
-          aria-pressed={sidebarOpen}
-          title="Barre latérale"
-          className={`focus-ring flex h-7 w-7 items-center justify-center rounded-[7px] transition-colors ${
-            sidebarOpen
-              ? 'text-[var(--ds-foreground-primary)] hover:bg-[var(--ds-surface-secondary)]'
-              : 'text-[var(--ds-foreground-tertiary)] hover:bg-[var(--ds-surface-secondary)] hover:text-[var(--ds-foreground-primary)]'
-          }`}
-        >
-          <PanelLeft className="h-[15px] w-[15px]" />
-        </button>
 
         {/* History Back / Forward */}
         <div className="hidden items-center gap-0.5 sm:flex">
@@ -133,7 +111,7 @@ export const PondChrome: React.FC<PondChromeProps> = ({
 
         <span className="mx-1 hidden h-3.5 w-px bg-[var(--ds-border-subtle)] md:block" aria-hidden="true" />
 
-        {/* Active View Breadcrumb (Pond style) */}
+        {/* Active View Breadcrumb */}
         <div className="hidden min-w-0 items-center gap-1.5 pl-0.5 md:flex">
           <span className="truncate text-[13px] font-medium text-[var(--ds-foreground-primary)]">
             {breadcrumbLabel}
@@ -141,12 +119,14 @@ export const PondChrome: React.FC<PondChromeProps> = ({
           <span className="tabular-nums-pond text-[11.5px] text-[var(--ds-foreground-tertiary)]">
             {breadcrumbCount}
           </span>
+          <span className="font-mono-pond ml-1 rounded-[5px] bg-[var(--ds-accent-tint)] px-1.5 py-[1px] text-[10px] font-medium text-[var(--ds-accent-foreground)]">
+            Mag N° 195
+          </span>
         </div>
       </div>
 
       {/* Right: View Mode Switcher + Theme + Right Inspector Toggle */}
       <div className="flex shrink-0 items-center gap-1.5">
-        {/* Pond-style compact segmented switcher: Grille / Mixte / Carte */}
         <div
           role="group"
           aria-label="Mode d'affichage"
@@ -198,7 +178,6 @@ export const PondChrome: React.FC<PondChromeProps> = ({
           </button>
         </div>
 
-        {/* Theme Switcher */}
         <button
           type="button"
           onClick={onToggleTheme}
@@ -209,7 +188,6 @@ export const PondChrome: React.FC<PondChromeProps> = ({
           {theme === 'light' ? <Moon className="h-[14px] w-[14px]" /> : <Sun className="h-[14px] w-[14px]" />}
         </button>
 
-        {/* Toggle Right Inspector (desktop split pane) */}
         <button
           type="button"
           onClick={onToggleInspector}

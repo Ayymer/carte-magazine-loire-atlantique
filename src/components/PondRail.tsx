@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Archive,
-  Bookmark,
+  Columns2,
   Compass,
   Headphones,
   Image as ImageIcon,
@@ -10,17 +10,16 @@ import {
 } from 'lucide-react';
 import type { WorkspaceViewMode } from './PondChrome';
 
-export type RailSection = 'library' | 'map' | 'audio' | 'images' | 'saved';
+export type RailSection = 'library' | 'split' | 'map' | 'audio' | 'images';
 
 interface PondRailProps {
   activeSection: RailSection;
   viewMode: WorkspaceViewMode;
-  savedCount: number;
   onSelectLibrary: () => void;
+  onSelectSplit: () => void;
   onSelectMap: () => void;
   onSelectAudio: () => void;
   onSelectImages: () => void;
-  onSelectSaved: () => void;
   onStartParcours: () => void;
   onPickRandom: () => void;
 }
@@ -28,12 +27,11 @@ interface PondRailProps {
 export const PondRail: React.FC<PondRailProps> = ({
   activeSection,
   viewMode,
-  savedCount,
   onSelectLibrary,
+  onSelectSplit,
   onSelectMap,
   onSelectAudio,
   onSelectImages,
-  onSelectSaved,
   onStartParcours,
   onPickRandom,
 }) => {
@@ -42,19 +40,25 @@ export const PondRail: React.FC<PondRailProps> = ({
     label: string;
     icon: React.ReactNode;
     active?: boolean;
-    badge?: number;
     onClick: () => void;
   }[] = [
     {
+      id: 'split',
+      label: 'Vue Mixte · Récits & Carte 44',
+      icon: <Columns2 className="h-[16px] w-[16px]" />,
+      active: activeSection === 'split' && viewMode === 'split',
+      onClick: onSelectSplit,
+    },
+    {
       id: 'library',
-      label: 'Bibliothèque · Tous les récits',
+      label: 'Grille · Tous les récits du N° 195',
       icon: <Archive className="h-[16px] w-[16px]" />,
-      active: activeSection === 'library' && viewMode !== 'map',
+      active: activeSection === 'library' && viewMode === 'grid',
       onClick: onSelectLibrary,
     },
     {
       id: 'map',
-      label: 'Carte interactive de Loire-Atlantique',
+      label: 'Carte interactive 44 (207 communes)',
       icon: <MapIcon className="h-[16px] w-[16px]" />,
       active: activeSection === 'map' || viewMode === 'map',
       onClick: onSelectMap,
@@ -73,14 +77,6 @@ export const PondRail: React.FC<PondRailProps> = ({
       active: activeSection === 'images',
       onClick: onSelectImages,
     },
-    {
-      id: 'saved',
-      label: 'À lire plus tard (local)',
-      icon: <Bookmark className="h-[16px] w-[16px]" />,
-      active: activeSection === 'saved',
-      badge: savedCount > 0 ? savedCount : undefined,
-      onClick: onSelectSaved,
-    },
   ];
 
   return (
@@ -88,10 +84,10 @@ export const PondRail: React.FC<PondRailProps> = ({
       aria-label="Navigation principale"
       className="hidden w-[44px] shrink-0 flex-col items-center gap-1.5 py-2 pl-1.5 pr-1 sm:flex"
     >
-      {/* Top App Squircle Badge (Pond's iconic 33% radius squircle in Loire-Atlantique green) */}
+      {/* Top App Squircle Badge */}
       <button
         type="button"
-        onClick={onSelectLibrary}
+        onClick={onSelectSplit}
         title="Loire-Atlantique · La Carte du Mag (N° 195)"
         className="focus-ring flex h-[28px] w-[28px] items-center justify-center rounded-[9px] bg-[var(--ds-accent)] text-[var(--ds-accent-contrast)] shadow-xs transition-transform active:scale-95"
       >
@@ -108,7 +104,7 @@ export const PondRail: React.FC<PondRailProps> = ({
         </svg>
       </button>
 
-      {/* Subtle Parcours 10 min quick icon */}
+      {/* Parcours 10 min quick icon */}
       <button
         type="button"
         onClick={onStartParcours}
@@ -121,7 +117,7 @@ export const PondRail: React.FC<PondRailProps> = ({
 
       <hr className="my-1 h-px w-5 border-0 bg-[var(--ds-border-strong)]" />
 
-      {/* Main Rail Items */}
+      {/* Main Rail Items (zero redundant À lire icon) */}
       <div className="flex flex-1 flex-col items-center gap-1">
         {items.map((item) => (
           <button
@@ -138,11 +134,6 @@ export const PondRail: React.FC<PondRailProps> = ({
             }`}
           >
             {item.icon}
-            {item.badge !== undefined && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--ds-accent)] px-1 text-[9px] font-semibold text-[var(--ds-accent-contrast)]">
-                {item.badge}
-              </span>
-            )}
           </button>
         ))}
       </div>

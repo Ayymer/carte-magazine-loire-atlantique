@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Bookmark,
   BookOpen,
   Check,
   CheckCircle2,
@@ -20,21 +19,18 @@ import {
   X,
 } from 'lucide-react';
 import type { Article } from '../data/articles';
-import { EditorialArtwork } from './EditorialArtwork';
 
 export type ReaderTab = 'pratique' | 'recit' | 'audio';
 
 interface ParcoursState {
   active: boolean;
-  index: number; // 0, 1, 2
+  index: number;
   total: number;
 }
 
 interface ArticleReaderModalProps {
   article: Article;
   initialTab?: ReaderTab;
-  isBookmarked: boolean;
-  onToggleBookmark: () => void;
   onClose: () => void;
   onNextArticle: () => void;
   onPrevArticle?: () => void;
@@ -45,8 +41,6 @@ interface ArticleReaderModalProps {
 export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   article,
   initialTab = 'pratique',
-  isBookmarked,
-  onToggleBookmark,
   onClose,
   onNextArticle,
   onPrevArticle,
@@ -56,7 +50,6 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   const [activeTab, setActiveTab] = useState<ReaderTab>(initialTab);
   const [copied, setCopied] = useState(false);
 
-  // Built-in Web Speech API French audio player state
   const [speechSupported] = useState(
     () => typeof window !== 'undefined' && 'speechSynthesis' in window
   );
@@ -83,7 +76,6 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
     setProgress(0);
   };
 
-  // Reset tab, scroll position and stop audio whenever article changes
   useEffect(() => {
     stopSpeech();
     setActiveTab(initialTab);
@@ -91,7 +83,6 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
     scrollRef.current?.scrollTo({ top: 0 });
   }, [article.id, initialTab]);
 
-  // Cleanup speech & body scroll lock + Escape key handling
   useEffect(() => {
     closeBtnRef.current?.focus();
     const prevOverflow = document.body.style.overflow;
@@ -121,9 +112,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
     const voices = window.speechSynthesis.getVoices();
     const frenchVoice = voices.find((v) => v.lang.toLowerCase().startsWith('fr'));
-    if (frenchVoice) {
-      utterance.voice = frenchVoice;
-    }
+    if (frenchVoice) utterance.voice = frenchVoice;
 
     const estimatedMs = Math.max(12000, (fullNarrationText.length / (14.5 * playbackRate)) * 1000);
     const startedAt = Date.now();
@@ -132,28 +121,21 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
       setIsPlaying(true);
       setIsPaused(false);
     };
-
     utterance.onboundary = (event) => {
       if (event.charIndex && fullNarrationText.length > 0) {
         setProgress(Math.min(99, Math.round((event.charIndex / fullNarrationText.length) * 100)));
       }
     };
-
     utterance.onend = () => {
-      if (progressTimerRef.current) {
-        window.clearInterval(progressTimerRef.current);
-        progressTimerRef.current = null;
-      }
+      if (progressTimerRef.current) window.clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
       setIsPlaying(false);
       setIsPaused(false);
       setProgress(100);
     };
-
     utterance.onerror = () => {
-      if (progressTimerRef.current) {
-        window.clearInterval(progressTimerRef.current);
-        progressTimerRef.current = null;
-      }
+      if (progressTimerRef.current) window.clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
       setIsPlaying(false);
       setIsPaused(false);
     };
@@ -162,7 +144,6 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
     setIsPlaying(true);
     setIsPaused(false);
 
-    // Smooth fallback timer in case onboundary isn't emitted by the browser voice
     if (progressTimerRef.current) window.clearInterval(progressTimerRef.current);
     progressTimerRef.current = window.setInterval(() => {
       if (!window.speechSynthesis.paused && window.speechSynthesis.speaking) {
@@ -188,9 +169,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   const handleToggleRate = () => {
     const nextRate: 1 | 1.2 = rate === 1 ? 1.2 : 1;
     setRate(nextRate);
-    if (isPlaying) {
-      startNarration(nextRate);
-    }
+    if (isPlaying) startNarration(nextRate);
   };
 
   const shareUrl =
@@ -201,13 +180,11 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2400);
     } catch {
-      // Fallback for older or restricted contexts
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2400);
+      // ignore
     }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2400);
   };
 
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(
@@ -218,7 +195,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#14261C]/48 backdrop-blur-[3px] sm:items-center sm:p-4 lg:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/48 backdrop-blur-[3px] sm:items-center sm:p-4 lg:p-6"
       role="presentation"
       onClick={() => {
         stopSpeech();
@@ -230,12 +207,12 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
         aria-modal="true"
         aria-labelledby="reader-article-title"
         onClick={(e) => e.stopPropagation()}
-        className="animate-popover flex max-h-[94vh] w-full max-w-[780px] flex-col overflow-hidden rounded-t-3xl border border-[#DDE7DF] bg-white shadow-[0_28px_80px_rgba(20,38,28,0.28)] sm:max-h-[90vh] sm:rounded-3xl"
+        className="animate-popover flex max-h-[94vh] w-full max-w-[780px] flex-col overflow-hidden rounded-t-3xl border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] text-[var(--ds-foreground-primary)] shadow-[0_28px_80px_rgba(0,0,0,0.34)] sm:max-h-[90vh] sm:rounded-3xl"
       >
         {/* Optional Parcours 10 min Progress Header */}
         {parcours?.active && (
-          <div className="flex items-center justify-between gap-3 border-b border-[#DDE7DF] bg-[#E8F3EB] px-5 py-2.5 text-[12.5px]">
-            <div className="flex items-center gap-2 font-semibold text-[#1F5A38]">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--ds-border-subtle)] bg-[var(--ds-accent-tint)] px-5 py-2.5 text-[12.5px]">
+            <div className="flex items-center gap-2 font-semibold text-[var(--ds-accent-foreground)]">
               <Compass className="h-4 w-4 shrink-0" />
               <span>Édition N° 195 · Parcours 10 min</span>
             </div>
@@ -245,12 +222,12 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                   <span
                     key={idx}
                     className={`h-1.5 rounded-full transition-all ${
-                      idx <= parcours.index ? 'w-5 bg-[#1F5A38]' : 'w-2.5 bg-[#7B9A85]/45'
+                      idx <= parcours.index ? 'w-5 bg-[var(--ds-accent)]' : 'w-2.5 bg-[var(--ds-border-strong)]'
                     }`}
                   />
                 ))}
               </div>
-              <span className="font-semibold text-[#14261C]">
+              <span className="font-semibold text-[var(--ds-foreground-primary)]">
                 {parcours.index + 1} / {parcours.total}
               </span>
             </div>
@@ -258,84 +235,78 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
         )}
 
         {/* Top Modal Controls */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#DDE7DF] px-5 py-3.5 sm:px-7">
-          <div className="flex min-w-0 items-center gap-2 text-[12.5px] text-[#4B6355]">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1F5A38]" />
-            <span className="truncate font-semibold text-[#14261C]">{article.commune}</span>
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--ds-border-subtle)] px-5 py-3.5 sm:px-7">
+          <div className="flex min-w-0 items-center gap-2 text-[12.5px] text-[var(--ds-foreground-tertiary)]">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--ds-accent-foreground)]" />
+            <span className="truncate font-semibold text-[var(--ds-foreground-primary)]">{article.commune}</span>
             <span aria-hidden="true">·</span>
             <span className="truncate">{article.delegationLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-pond shrink-0 text-[11px]">{article.pageRef}</span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onToggleBookmark}
-              aria-pressed={isBookmarked}
-              aria-label={isBookmarked ? 'Retirer des favoris locaux' : 'Garder à lire plus tard'}
-              className={`focus-ring inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors ${
-                isBookmarked
-                  ? 'border-[#1F5A38] bg-[#E8F3EB] text-[#1F5A38]'
-                  : 'border-[#DDE7DF] bg-white text-[#14261C] hover:bg-[#F7FAF8]'
-              }`}
-            >
-              <Bookmark className={`h-3.5 w-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
-              <span className="hidden sm:inline">{isBookmarked ? 'Enregistré' : 'À lire'}</span>
-            </button>
-
-            <button
-              ref={closeBtnRef}
-              type="button"
-              onClick={() => {
-                stopSpeech();
-                onClose();
-              }}
-              aria-label="Fermer l’article"
-              className="focus-ring flex h-8 w-8 items-center justify-center rounded-full border border-[#DDE7DF] bg-white text-[#14261C] transition-colors hover:bg-[#F7FAF8] hover:text-[#1F5A38]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            onClick={() => {
+              stopSpeech();
+              onClose();
+            }}
+            aria-label="Fermer l’article"
+            className="focus-ring flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] text-[var(--ds-foreground-primary)] transition-colors hover:bg-[var(--ds-surface-secondary)]"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
         {/* Scrollable Editorial Content */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
-          {/* Editorial Hero Header */}
+        <div ref={scrollRef} className="pond-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-[12px]">
-              <span className="rounded-full bg-[#E8F3EB] px-2.5 py-0.5 font-semibold text-[#1F5A38]">
+              <span className="rounded-full bg-[var(--ds-accent-tint)] px-2.5 py-0.5 font-semibold text-[var(--ds-accent-foreground)]">
                 {article.rubrique}
               </span>
-              <span className="text-[#4B6355]">
-                {article.issueNumber} · {article.publishedDate}
+              <span className="text-[var(--ds-foreground-tertiary)]">
+                {article.issueNumber} ({article.pageRef}) · {article.publishedDate}
               </span>
-              <span aria-hidden="true" className="text-[#7B9A85]">
+              <span aria-hidden="true" className="text-[var(--ds-border-strong)]">
                 •
               </span>
-              <span className="text-[#4B6355]">{article.authorCredit}</span>
+              <span className="text-[var(--ds-foreground-tertiary)]">{article.authorCredit}</span>
             </div>
 
             <h2
               id="reader-article-title"
-              className="font-editorial text-[26px] leading-[1.18] font-semibold tracking-[-0.015em] text-[#14261C] sm:text-[32px]"
+              className="font-editorial text-[26px] leading-[1.18] font-semibold tracking-[-0.015em] text-[var(--ds-foreground-primary)] sm:text-[32px]"
             >
               {article.title}
             </h2>
 
-            <p className="text-[15px] leading-[1.55] font-medium text-[#1F5A38]">
+            <p className="text-[15px] leading-[1.55] font-medium text-[var(--ds-accent-foreground)]">
               {article.localQuestion}
             </p>
 
-            {/* Compact Editorial Cover Visual */}
-            <div className="aspect-[16/7] w-full overflow-hidden rounded-2xl border border-[#DDE7DF] bg-[#F2F7F3]">
-              <EditorialArtwork variant={article.illustration} />
-            </div>
+            {/* Real Editorial Photograph from MAG #195 */}
+            <figure className="overflow-hidden rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-secondary)]">
+              <div className="aspect-[16/9] w-full overflow-hidden">
+                <img
+                  src={article.imageUrl}
+                  alt={article.title}
+                  className={`h-full w-full object-cover ${article.imagePosition ?? 'object-center'}`}
+                />
+              </div>
+              <figcaption className="flex items-center justify-between px-3.5 py-2 text-[11.5px] text-[var(--ds-foreground-tertiary)]">
+                <span>{article.commune} · {article.delegationLabel}</span>
+                <span>{article.photoCredit}</span>
+              </figcaption>
+            </figure>
           </div>
 
           {/* 3 Reading Modes Tab Switcher */}
           <div
             role="tablist"
             aria-label="Modes de lecture de l’article"
-            className="mt-6 grid grid-cols-3 gap-1.5 rounded-2xl border border-[#DDE7DF] bg-[#F7FAF8] p-1.5"
+            className="mt-6 grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] p-1.5"
           >
             <button
               type="button"
@@ -344,8 +315,8 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
               onClick={() => setActiveTab('pratique')}
               className={`focus-ring flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-[12.5px] font-semibold transition-all sm:text-[13px] ${
                 activeTab === 'pratique'
-                  ? 'bg-[#1F5A38] text-white shadow-xs'
-                  : 'text-[#4B6355] hover:bg-white hover:text-[#14261C]'
+                  ? 'bg-[var(--ds-accent)] text-[var(--ds-accent-contrast)] shadow-xs'
+                  : 'text-[var(--ds-foreground-tertiary)] hover:bg-[var(--ds-background-primary)] hover:text-[var(--ds-foreground-primary)]'
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
@@ -361,8 +332,8 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
               onClick={() => setActiveTab('recit')}
               className={`focus-ring flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-[12.5px] font-semibold transition-all sm:text-[13px] ${
                 activeTab === 'recit'
-                  ? 'bg-[#1F5A38] text-white shadow-xs'
-                  : 'text-[#4B6355] hover:bg-white hover:text-[#14261C]'
+                  ? 'bg-[var(--ds-accent)] text-[var(--ds-accent-contrast)] shadow-xs'
+                  : 'text-[var(--ds-foreground-tertiary)] hover:bg-[var(--ds-background-primary)] hover:text-[var(--ds-foreground-primary)]'
               }`}
             >
               <BookOpen className="h-3.5 w-3.5 shrink-0" />
@@ -378,8 +349,8 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
               onClick={() => setActiveTab('audio')}
               className={`focus-ring flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-[12.5px] font-semibold transition-all sm:text-[13px] ${
                 activeTab === 'audio'
-                  ? 'bg-[#1F5A38] text-white shadow-xs'
-                  : 'text-[#4B6355] hover:bg-white hover:text-[#14261C]'
+                  ? 'bg-[var(--ds-accent)] text-[var(--ds-accent-contrast)] shadow-xs'
+                  : 'text-[var(--ds-foreground-tertiary)] hover:bg-[var(--ds-background-primary)] hover:text-[var(--ds-foreground-primary)]'
               }`}
             >
               <Headphones className="h-3.5 w-3.5 shrink-0" />
@@ -389,17 +360,20 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
             </button>
           </div>
 
-          {/* TAB 1: Réponse pratique (30 s) */}
+          {/* TAB 1: Réponse pratique */}
           {activeTab === 'pratique' && (
             <section role="tabpanel" aria-label="Réponse pratique" className="mt-6 space-y-5">
-              <div className="rounded-2xl border border-[#DDE7DF] bg-[#F7FAF8] p-5">
-                <h3 className="font-editorial text-[20px] font-semibold text-[#14261C]">
+              <div className="rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] p-5">
+                <h3 className="font-editorial text-[20px] font-semibold text-[var(--ds-foreground-primary)]">
                   {article.practicalSummary.headline}
                 </h3>
                 <ul className="mt-4 space-y-3">
                   {article.practicalSummary.points.map((point, idx) => (
-                    <li key={idx} className="flex items-start gap-3 text-[14.5px] leading-[1.6] text-[#14261C]">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1F5A38]" />
+                    <li
+                      key={idx}
+                      className="flex items-start gap-3 text-[14.5px] leading-[1.6] text-[var(--ds-foreground-primary)]"
+                    >
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ds-accent-foreground)]" />
                       <span>{point}</span>
                     </li>
                   ))}
@@ -407,25 +381,29 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
               </div>
 
               <div>
-                <h4 className="mb-2.5 text-[12px] font-semibold uppercase tracking-wider text-[#4B6355]">
-                  Contacts et services utiles sur votre territoire
+                <h4 className="mb-2.5 text-[12px] font-semibold uppercase tracking-wider text-[var(--ds-foreground-tertiary)]">
+                  Contacts et services utiles
                 </h4>
                 <div className="space-y-2.5">
                   {article.practicalSummary.contacts.map((contact, idx) => (
                     <div
                       key={idx}
-                      className="flex flex-col justify-between gap-2 rounded-2xl border border-[#DDE7DF] bg-white p-4 sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-2 rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] p-4 sm:flex-row sm:items-center"
                     >
                       <div>
-                        <p className="text-[14px] font-semibold text-[#14261C]">{contact.label}</p>
-                        <p className="text-[13px] text-[#4B6355]">{contact.detail}</p>
+                        <p className="text-[14px] font-semibold text-[var(--ds-foreground-primary)]">
+                          {contact.label}
+                        </p>
+                        <p className="text-[13px] text-[var(--ds-foreground-tertiary)]">
+                          {contact.detail}
+                        </p>
                       </div>
                       {contact.url && (
                         <a
                           href={contact.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="focus-ring inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-[#DDE7DF] bg-[#F7FAF8] px-3 py-1.5 text-[12.5px] font-semibold text-[#1F5A38] transition-colors hover:border-[#1F5A38]/40 hover:bg-[#E8F3EB] sm:self-center"
+                          className="focus-ring inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--ds-accent-foreground)] hover:bg-[var(--ds-accent-tint)] sm:self-center"
                         >
                           Consulter
                           <ExternalLink className="h-3.5 w-3.5" />
@@ -440,7 +418,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('recit')}
-                  className="focus-ring inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#1F5A38] hover:underline"
+                  className="focus-ring inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--ds-accent-foreground)] hover:underline"
                 >
                   Lire le récit complet ({article.readingMinutes} min)
                   <ArrowRight className="h-4 w-4" />
@@ -449,51 +427,48 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
             </section>
           )}
 
-          {/* TAB 2: Le récit (3 min) */}
+          {/* TAB 2: Le récit */}
           {activeTab === 'recit' && (
             <section role="tabpanel" aria-label="Le récit complet" className="mt-6 space-y-4">
-              <p className="text-[16px] leading-[1.65] font-medium text-[#14261C]">
+              <p className="text-[16px] leading-[1.65] font-medium text-[var(--ds-foreground-primary)]">
                 {article.excerpt}
               </p>
 
-              <div className="space-y-4 text-[15.5px] leading-[1.75] text-[#14261C]/92">
+              <div className="space-y-4 text-[15.5px] leading-[1.75] text-[var(--ds-foreground-secondary)]">
                 {article.storyParagraphs.map((para, idx) => (
                   <p key={idx}>{para}</p>
                 ))}
               </div>
 
               {article.quote && (
-                <blockquote className="my-5 rounded-2xl border-l-4 border-[#1F5A38] bg-[#F7FAF8] px-5 py-4">
-                  <p className="font-editorial text-[19px] italic leading-[1.5] text-[#14261C]">
+                <blockquote className="my-5 rounded-2xl border-l-4 border-[var(--ds-accent)] bg-[var(--ds-surface-primary)] px-5 py-4">
+                  <p className="font-editorial text-[19px] italic leading-[1.5] text-[var(--ds-foreground-primary)]">
                     {article.quote.text}
                   </p>
-                  <footer className="mt-2 text-[13px] font-medium text-[#4B6355]">
+                  <footer className="mt-2 text-[13px] font-medium text-[var(--ds-foreground-tertiary)]">
                     — {article.quote.author}
                   </footer>
                 </blockquote>
               )}
 
-              <div className="rounded-xl border border-[#DDE7DF] bg-[#F7FAF8] px-4 py-3 text-[12.5px] text-[#4B6355]">
-                Publié dans <strong className="font-semibold text-[#14261C]">Loire-Atlantique, le magazine du Département</strong> ({article.issueNumber}, {article.publishedDate}) · {article.authorCredit}.
-                {article.sourceType === 'demo-territorial' && (
-                  <span> · Fiche territoriale illustrative prête pour l’inventaire des numéros du Mag.</span>
-                )}
+              <div className="rounded-xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-4 py-3 text-[12.5px] text-[var(--ds-foreground-tertiary)]">
+                Publié dans <strong className="font-semibold text-[var(--ds-foreground-primary)]">Loire-Atlantique, le magazine du Département</strong> ({article.issueNumber}, {article.pageRef}, {article.publishedDate}) · {article.authorCredit}.
               </div>
             </section>
           )}
 
-          {/* TAB 3: Écouter (Audio Web Speech API + Transcription) */}
+          {/* TAB 3: Écouter */}
           {activeTab === 'audio' && (
             <section role="tabpanel" aria-label="Version audio et transcription" className="mt-6 space-y-5">
-              <div className="rounded-2xl border border-[#DDE7DF] bg-[#F2F7F3] p-5">
+              <div className="rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
                       onClick={handleTogglePlay}
                       disabled={!speechSupported}
-                      aria-label={isPlaying && !isPaused ? 'Mettre en pause la lecture audio' : 'Lancer la lecture audio'}
-                      className="focus-ring flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1F5A38] text-white shadow-sm transition-colors hover:bg-[#164229] disabled:opacity-40"
+                      aria-label={isPlaying && !isPaused ? 'Mettre en pause' : 'Lancer la lecture audio'}
+                      className="focus-ring flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--ds-accent)] text-[var(--ds-accent-contrast)] shadow-sm transition-colors hover:bg-[var(--ds-accent-hover)] disabled:opacity-40"
                     >
                       {isPlaying && !isPaused ? (
                         <Pause className="h-5 w-5" />
@@ -502,17 +477,17 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                       )}
                     </button>
                     <div>
-                      <p className="text-[14px] font-semibold text-[#14261C]">
+                      <p className="text-[14px] font-semibold text-[var(--ds-foreground-primary)]">
                         Lecture vocale en français · {article.audioDuration}
                       </p>
-                      <p className="text-[12.5px] text-[#4B6355]">
+                      <p className="text-[12.5px] text-[var(--ds-foreground-tertiary)]">
                         {speechSupported
                           ? isPlaying
                             ? isPaused
                               ? 'En pause — cliquez sur Lecture pour reprendre'
                               : 'Lecture en cours via la synthèse vocale du navigateur'
                             : 'Écoutez cet article sans quitter la page'
-                          : 'Synthèse vocale non prise en charge sur ce navigateur — transcription disponible ci-dessous'}
+                          : 'Synthèse vocale non prise en charge — transcription disponible ci-dessous'}
                       </p>
                     </div>
                   </div>
@@ -522,7 +497,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                       type="button"
                       onClick={handleToggleRate}
                       disabled={!speechSupported}
-                      className="focus-ring rounded-full border border-[#DDE7DF] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#14261C] hover:border-[#1F5A38]/40 disabled:opacity-40"
+                      className="focus-ring rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] px-2.5 py-1 text-[12px] font-semibold text-[var(--ds-foreground-primary)] disabled:opacity-40"
                     >
                       {rate}×
                     </button>
@@ -531,7 +506,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                         type="button"
                         onClick={stopSpeech}
                         aria-label="Réinitialiser la lecture audio"
-                        className="focus-ring flex h-8 w-8 items-center justify-center rounded-full border border-[#DDE7DF] bg-white text-[#4B6355] hover:text-[#1F5A38]"
+                        className="focus-ring flex h-8 w-8 items-center justify-center rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] text-[var(--ds-foreground-tertiary)] hover:text-[var(--ds-foreground-primary)]"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                       </button>
@@ -539,17 +514,16 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                   </div>
                 </div>
 
-                {/* Progress Bar */}
                 <div className="mt-4">
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#DDE7DF]">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--ds-border-subtle)]">
                     <div
-                      className="h-full rounded-full bg-[#1F5A38] transition-all duration-300"
+                      className="h-full rounded-full bg-[var(--ds-accent)] transition-all duration-300"
                       style={{ width: `${progress}%` }}
                     />
                   </div>
-                  <div className="mt-1.5 flex items-center justify-between text-[11.5px] text-[#4B6355]">
+                  <div className="mt-1.5 flex items-center justify-between text-[11.5px] text-[var(--ds-foreground-tertiary)]">
                     <span className="inline-flex items-center gap-1">
-                      <Volume2 className="h-3.5 w-3.5 text-[#1F5A38]" />
+                      <Volume2 className="h-3.5 w-3.5 text-[var(--ds-accent-foreground)]" />
                       Audio accessible
                     </span>
                     <span>{progress}%</span>
@@ -557,12 +531,11 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                 </div>
               </div>
 
-              {/* Readable Transcript Fallback */}
-              <div className="rounded-2xl border border-[#DDE7DF] bg-white p-5">
-                <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-[#4B6355]">
+              <div className="rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] p-5">
+                <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-[var(--ds-foreground-tertiary)]">
                   Résumé écouté & transcription accessible
                 </h3>
-                <p className="text-[14.5px] leading-[1.7] text-[#14261C]">
+                <p className="text-[14.5px] leading-[1.7] text-[var(--ds-foreground-secondary)]">
                   {article.audioTranscript}
                 </p>
               </div>
@@ -570,24 +543,24 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
           )}
 
           {/* Share Bar */}
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#DDE7DF] pt-5">
-            <span className="text-[12.5px] font-medium text-[#4B6355]">
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-border-subtle)] pt-5">
+            <span className="text-[12.5px] font-medium text-[var(--ds-foreground-tertiary)]">
               Partager cet article ({article.commune})
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-[#DDE7DF] bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-[#14261C] transition-colors hover:border-[#1F5A38]/40 hover:bg-[#F7FAF8]"
+                className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--ds-foreground-primary)] hover:bg-[var(--ds-surface-secondary)]"
               >
                 {copied ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#1F5A38]" />
-                    <span className="text-[#1F5A38]">Lien copié</span>
+                    <Check className="h-3.5 w-3.5 text-[var(--ds-accent-foreground)]" />
+                    <span className="text-[var(--ds-accent-foreground)]">Lien copié</span>
                   </>
                 ) : (
                   <>
-                    <Link2 className="h-3.5 w-3.5 text-[#1F5A38]" />
+                    <Link2 className="h-3.5 w-3.5 text-[var(--ds-accent-foreground)]" />
                     <span>Copier le lien direct</span>
                   </>
                 )}
@@ -597,9 +570,9 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-[#DDE7DF] bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-[#14261C] transition-colors hover:border-[#1F5A38]/40 hover:bg-[#E8F3EB] hover:text-[#1F5A38]"
+                className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--ds-foreground-primary)] hover:bg-[var(--ds-accent-tint)] hover:text-[var(--ds-accent-foreground)]"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-[#1F5A38]" />
+                <MessageCircle className="h-3.5 w-3.5 text-[var(--ds-accent-foreground)]" />
                 <span>WhatsApp</span>
               </a>
             </div>
@@ -607,7 +580,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
         </div>
 
         {/* Sticky Modal Footer Navigation */}
-        <div className="flex items-center justify-between gap-3 border-t border-[#DDE7DF] bg-[#F7FAF8] px-5 py-3.5 sm:px-7">
+        <div className="flex items-center justify-between gap-3 border-t border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-5 py-3.5 sm:px-7">
           {parcours?.active && onPrevArticle && parcours.index > 0 ? (
             <button
               type="button"
@@ -615,7 +588,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                 stopSpeech();
                 onPrevArticle();
               }}
-              className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-[#DDE7DF] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#14261C] transition-colors hover:bg-[#E8F3EB] hover:text-[#1F5A38]"
+              className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] px-3.5 py-2 text-[13px] font-semibold text-[var(--ds-foreground-primary)] hover:bg-[var(--ds-surface-secondary)]"
             >
               <ArrowLeft className="h-4 w-4" />
               Précédent
@@ -627,7 +600,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                 stopSpeech();
                 onClose();
               }}
-              className="focus-ring text-[13px] font-medium text-[#4B6355] hover:text-[#14261C]"
+              className="focus-ring text-[13px] font-medium text-[var(--ds-foreground-tertiary)] hover:text-[var(--ds-foreground-primary)]"
             >
               Retour à la carte
             </button>
@@ -640,7 +613,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                 stopSpeech();
                 onClose();
               }}
-              className="focus-ring inline-flex items-center gap-2 rounded-full bg-[#1F5A38] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#164229]"
+              className="focus-ring inline-flex items-center gap-2 rounded-full bg-[var(--ds-accent)] px-4 py-2 text-[13px] font-semibold text-[var(--ds-accent-contrast)] hover:bg-[var(--ds-accent-hover)]"
             >
               <Check className="h-4 w-4" />
               Parcours 10 min terminé · Explorer la carte
@@ -652,7 +625,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                 stopSpeech();
                 onNextArticle();
               }}
-              className="focus-ring inline-flex max-w-[68%] items-center gap-2 rounded-full bg-[#1F5A38] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#164229]"
+              className="focus-ring inline-flex max-w-[68%] items-center gap-2 rounded-full bg-[var(--ds-accent)] px-4 py-2 text-[13px] font-semibold text-[var(--ds-accent-contrast)] hover:bg-[var(--ds-accent-hover)]"
             >
               <span className="truncate">
                 {parcours?.active

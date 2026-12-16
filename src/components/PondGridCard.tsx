@@ -1,18 +1,15 @@
 import React from 'react';
-import { Bookmark, Compass, Headphones, Image as ImageIcon, Sparkles, Clock } from 'lucide-react';
+import { Compass, Headphones, Image as ImageIcon, Sparkles, Clock } from 'lucide-react';
 import type { Article } from '../data/articles';
-import { EditorialArtwork } from './EditorialArtwork';
 
 interface PondGridCardProps {
   article: Article;
   isSelected: boolean;
   isHovered: boolean;
-  isBookmarked: boolean;
   compact?: boolean;
   onSelect: () => void;
   onOpenReader: () => void;
   onHoverChange: (hovered: boolean) => void;
-  onToggleBookmark: (e: React.MouseEvent) => void;
   cardRef?: (el: HTMLElement | null) => void;
 }
 
@@ -20,12 +17,10 @@ export const PondGridCard: React.FC<PondGridCardProps> = ({
   article,
   isSelected,
   isHovered,
-  isBookmarked,
   compact = false,
   onSelect,
   onOpenReader,
   onHoverChange,
-  onToggleBookmark,
   cardRef,
 }) => {
   const badgeText =
@@ -59,9 +54,9 @@ export const PondGridCard: React.FC<PondGridCardProps> = ({
       }}
       className="focus-ring group flex cursor-pointer flex-col rounded-[10px] outline-none"
     >
-      {/* Pond-signature rounded thumbnail frame with selection ring */}
+      {/* Pond-signature rounded photo thumbnail frame with selection ring */}
       <div
-        className={`relative aspect-[4/3] w-full overflow-hidden rounded-[9px] bg-[#F2F7F3] transition-all duration-150 ${
+        className={`relative aspect-[4/3] w-full overflow-hidden rounded-[9px] bg-[var(--ds-surface-secondary)] transition-all duration-150 ${
           isSelected
             ? 'ring-[2px] ring-[var(--ds-accent)] ring-offset-[2px] ring-offset-[var(--ds-background-primary)]'
             : isHovered
@@ -69,11 +64,16 @@ export const PondGridCard: React.FC<PondGridCardProps> = ({
               : 'ring-[1px] ring-[var(--ds-border-subtle)]'
         }`}
       >
-        <div className="h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.03]">
-          <EditorialArtwork variant={article.illustration} />
-        </div>
+        <img
+          src={article.imageUrl}
+          alt={article.title}
+          loading="lazy"
+          className={`h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] ${
+            article.imagePosition ?? 'object-center'
+          }`}
+        />
 
-        {/* Top-left Pond format pill badge (e.g. "3 MIN", "AUDIO", "IMAGES", "PRATIQUE") */}
+        {/* Top-left Pond monospace format pill badge */}
         <span
           className="font-mono-pond pointer-events-none absolute left-2 top-2 rounded-[5px] px-1.5 py-[2px] text-[9.5px] font-medium tracking-[0.04em] backdrop-blur-xs"
           style={{
@@ -84,25 +84,10 @@ export const PondGridCard: React.FC<PondGridCardProps> = ({
           {badgeText}
         </span>
 
-        {/* Top-right hover / active bookmark button */}
-        <button
-          type="button"
-          onClick={onToggleBookmark}
-          aria-label={isBookmarked ? 'Retirer de À lire' : 'Ajouter à À lire'}
-          aria-pressed={isBookmarked}
-          className={`focus-ring absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-[6px] backdrop-blur-xs transition-all ${
-            isBookmarked
-              ? 'bg-[var(--ds-accent)] text-[var(--ds-accent-contrast)] opacity-100'
-              : 'bg-black/45 text-white opacity-0 hover:bg-black/65 group-hover:opacity-100'
-          }`}
-        >
-          <Bookmark className={`h-3 w-3 ${isBookmarked ? 'fill-current' : ''}`} />
-        </button>
-
-        {/* Bottom-right Pond-style source/category tiny badge */}
+        {/* Bottom-right Pond-style category/flagship mark */}
         <span
           title={article.isFlagship ? 'Parcours 10 min · Récit phare N° 195' : article.rubrique}
-          className="pointer-events-none absolute bottom-2 right-2 flex h-[22px] w-[22px] items-center justify-center rounded-[6px] bg-white/95 text-[#1F5A38] shadow-[0_1px_4px_rgba(0,0,0,0.18)]"
+          className="pointer-events-none absolute bottom-2 right-2 flex h-[22px] w-[22px] items-center justify-center rounded-[6px] bg-white/95 text-[#1F5A38] shadow-[0_1px_4px_rgba(0,0,0,0.22)]"
         >
           {article.isFlagship ? (
             <Compass className="h-3 w-3" />
@@ -118,7 +103,7 @@ export const PondGridCard: React.FC<PondGridCardProps> = ({
         </span>
       </div>
 
-      {/* Pond-signature centered 2-line caption below frame */}
+      {/* Pond-signature centered 2-line caption */}
       <div className={`px-1 text-center ${compact ? 'mt-1.5' : 'mt-2'}`}>
         <h3
           className={`truncate text-[12px] leading-[16px] font-medium transition-colors ${
@@ -131,7 +116,7 @@ export const PondGridCard: React.FC<PondGridCardProps> = ({
           {article.title}
         </h3>
         <p className="mt-[1px] truncate text-[11px] leading-[15px] text-[var(--ds-foreground-tertiary)]">
-          {article.commune} · {article.issueNumber}
+          {article.commune} · {article.pageRef}
         </p>
       </div>
     </article>

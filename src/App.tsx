@@ -17,21 +17,18 @@ import {
 import { DELEGATIONS, type DelegationId } from './data/loireAtlantiqueGeo';
 import { PondChrome, type WorkspaceViewMode } from './components/PondChrome';
 import { PondRail, type RailSection } from './components/PondRail';
-import { PondSidebar } from './components/PondSidebar';
 import { PondGridCard } from './components/PondGridCard';
 import { PondInspector } from './components/PondInspector';
 import { LoireAtlantiqueMap } from './components/LoireAtlantiqueMap';
 import { ArticleReaderModal, type ReaderTab } from './components/ArticleReaderModal';
 import { CommandMenu } from './components/CommandMenu';
 
-const BOOKMARKS_KEY = 'carte-mag-la-44:bookmarks';
 const THEME_KEY = 'carte-mag-la-44:theme';
 
 interface FilterSnapshot {
   delegation: DelegationId | null;
   category: CategoryId;
   format: FormatFilter;
-  savedOnly: boolean;
   viewMode: WorkspaceViewMode;
 }
 
@@ -40,17 +37,6 @@ function normalizeText(value: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
-}
-
-function loadBookmarks(): string[] {
-  try {
-    const raw = window.localStorage.getItem(BOOKMARKS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
 }
 
 function loadTheme(): 'light' | 'dark' {
@@ -69,12 +55,10 @@ function getSlugFromHash(): string | null {
 }
 
 export const App: React.FC = () => {
-  // Pond workspace chrome state
   const [theme, setTheme] = useState<'light' | 'dark'>(loadTheme);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(true);
-  const [viewMode, setViewMode] = useState<WorkspaceViewMode>('grid');
+  // Default to 'split' (Mixte: Pond Real-Photo Grid + 207-Commune Green Map + Right Inspector) on desktop!
+  const [viewMode, setViewMode] = useState<WorkspaceViewMode>('split');
   const [compactGrid, setCompactGrid] = useState(false);
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
   const [commandMenuOpen, setCommandMenuOpen] = useState(false);
@@ -84,10 +68,8 @@ export const App: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<CategoryId>('tout');
   const [formatFilter, setFormatFilter] = useState<FormatFilter>('tous');
   const [searchQuery, setSearchQuery] = useState('');
-  const [savedOnly, setSavedOnly] = useState(false);
 
-  // Selection, hover, bookmarks
-  const [bookmarks, setBookmarks] = useState<string[]>(loadBookmarks);
+  // Selection & hover
   const [selectedArticleId, setSelectedArticleId] = useState<string>(ARTICLES[0].id);
   const [hoveredArticleId, setHoveredArticleId] = useState<string | null>(null);
   const [selectedPinArticleId, setSelectedPinArticleId] = useState<string | null>(null);
@@ -97,16 +79,15 @@ export const App: React.FC = () => {
   const [readerInitialTab, setReaderInitialTab] = useState<ReaderTab>('pratique');
   const [parcoursIndex, setParcoursIndex] = useState<number | null>(null);
 
-  // Navigation history stack (Pond back/forward buttons)
+  // History stack
   const [history, setHistory] = useState<FilterSnapshot[]>([
-    { delegation: null, category: 'tout', format: 'tous', savedOnly: false, viewMode: 'grid' },
+    { delegation: null, category: 'tout', format: 'tous', viewMode: 'split' },
   ]);
   const [historyIndex, setHistoryIndex] = useState(0);
 
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const filterBtnRef = useRef<HTMLDivElement>(null);
 
-  // Apply theme to <html>
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
@@ -116,16 +97,6 @@ export const App: React.FC = () => {
     }
   }, [theme]);
 
-  // Persist bookmarks locally
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
-    } catch {
-      // ignore
-    }
-  }, [bookmarks]);
-
-  // Close filter popover on outside click
   useEffect(() => {
     if (!filterPopoverOpen) return;
     const onOutside = (e: MouseEvent) => {
@@ -137,7 +108,6 @@ export const App: React.FC = () => {
     return () => document.removeEventListener('mousedown', onOutside);
   }, [filterPopoverOpen]);
 
-  // Global ⌘K / Ctrl+K shortcut for Pond Command Menu
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -149,7 +119,6 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Deep-link support #article=<slug>
   useEffect(() => {
     const syncFromHash = () => {
       const slug = getSlugFromHash();
@@ -187,13 +156,11 @@ export const App: React.FC = () => {
         delegation: next.delegation !== undefined ? next.delegation : selectedDelegation,
         category: next.category !== undefined ? next.category : activeCategory,
         format: next.format !== undefined ? next.format : formatFilter,
-        savedOnly: next.savedOnly !== undefined ? next.savedOnly : savedOnly,
         viewMode: next.viewMode !== undefined ? next.viewMode : viewMode,
       };
       setSelectedDelegation(snapshot.delegation);
       setActiveCategory(snapshot.category);
       setFormatFilter(snapshot.format);
-      setSavedOnly(snapshot.savedOnly);
       setViewMode(snapshot.viewMode);
       setSelectedPinArticleId(null);
 
@@ -203,14 +170,13 @@ export const App: React.FC = () => {
       });
       setHistoryIndex((i) => i + 1);
     },
-    [selectedDelegation, activeCategory, formatFilter, savedOnly, viewMode, historyIndex]
+    [selectedDelegation, activeCategory, formatFilter, viewMode, historyIndex]
   );
 
   const applySnapshotOnly = (snap: FilterSnapshot) => {
     setSelectedDelegation(snap.delegation);
     setActiveCategory(snap.category);
     setFormatFilter(snap.format);
-    setSavedOnly(snap.savedOnly);
     setViewMode(snap.viewMode);
     setSelectedPinArticleId(null);
   };
@@ -248,51 +214,14 @@ export const App: React.FC = () => {
 
   const handleStartParcours = useCallback(() => {
     const first = FLAGSHIP_ARTICLES[0];
-    if (first) {
-      handleOpenArticle(first, 'pratique', 0);
-    }
+    if (first) handleOpenArticle(first, 'pratique', 0);
   }, [handleOpenArticle]);
 
-  const handleToggleBookmark = useCallback((articleId: string) => {
-    setBookmarks((prev) =>
-      prev.includes(articleId) ? prev.filter((id) => id !== articleId) : [...prev, articleId]
-    );
-  }, []);
-
-  const countsByDelegation = useMemo(() => {
-    const counts = {
-      chateaubriant: 0,
-      'saint-nazaire': 0,
-      ancenis: 0,
-      nantes: 0,
-      'pays-de-retz': 0,
-      vignoble: 0,
-    } as Record<DelegationId, number>;
-    for (const a of ARTICLES) counts[a.delegationId] += 1;
-    return counts;
-  }, []);
-
-  const countsByCategory = useMemo(() => {
-    const counts = {} as Record<CategoryId, number>;
-    for (const cat of CATEGORIES) {
-      if (cat.id === 'tout') {
-        counts[cat.id] = ARTICLES.length;
-      } else if (cat.id === 'audio') {
-        counts[cat.id] = ARTICLES.filter((a) => a.hasAudio || a.format === 'audio').length;
-      } else {
-        counts[cat.id] = ARTICLES.filter((a) => a.categories.includes(cat.id)).length;
-      }
-    }
-    return counts;
-  }, []);
-
-  // Filtered stories shared across Pond Grid, Interactive Map, and Inspector
   const filteredArticles = useMemo(() => {
     const q = normalizeText(searchQuery.trim());
     return ARTICLES.filter((art) => {
       if (selectedDelegation && art.delegationId !== selectedDelegation) return false;
-      if (savedOnly && !bookmarks.includes(art.id)) return false;
-      if (!savedOnly && activeCategory !== 'tout') {
+      if (activeCategory !== 'tout') {
         if (activeCategory === 'audio') {
           if (!art.hasAudio && art.format !== 'audio') return false;
         } else if (!art.categories.includes(activeCategory)) {
@@ -314,9 +243,8 @@ export const App: React.FC = () => {
       }
       return true;
     });
-  }, [selectedDelegation, activeCategory, formatFilter, searchQuery, savedOnly, bookmarks]);
+  }, [selectedDelegation, activeCategory, formatFilter, searchQuery]);
 
-  // Keep selectedArticleId synced with filtered list when possible
   const selectedArticle = useMemo(() => {
     const direct = filteredArticles.find((a) => a.id === selectedArticleId);
     if (direct) return direct;
@@ -340,23 +268,21 @@ export const App: React.FC = () => {
       delegation: null,
       category: 'tout',
       format: 'tous',
-      savedOnly: false,
     });
   };
 
-  // Determine active rail highlight & breadcrumb label
-  const activeRailSection: RailSection = savedOnly
-    ? 'saved'
-    : viewMode === 'map'
+  const activeRailSection: RailSection =
+    viewMode === 'map'
       ? 'map'
       : activeCategory === 'audio' || formatFilter === 'audio'
         ? 'audio'
         : formatFilter === 'en-images'
           ? 'images'
-          : 'library';
+          : viewMode === 'split'
+            ? 'split'
+            : 'library';
 
   const breadcrumbLabel = useMemo(() => {
-    if (savedOnly) return 'À lire';
     if (selectedDelegation) {
       return DELEGATIONS.find((d) => d.id === selectedDelegation)?.name ?? 'Loire-Atlantique';
     }
@@ -367,13 +293,12 @@ export const App: React.FC = () => {
     if (formatFilter === 'en-images') return 'En images';
     if (formatFilter === 'audio') return 'Audio';
     return 'Tous les récits';
-  }, [savedOnly, selectedDelegation, activeCategory, formatFilter]);
+  }, [selectedDelegation, activeCategory, formatFilter]);
 
   const hasActiveFilters = Boolean(
-    selectedDelegation || activeCategory !== 'tout' || formatFilter !== 'tous' || savedOnly || searchQuery.trim()
+    selectedDelegation || activeCategory !== 'tout' || formatFilter !== 'tous' || searchQuery.trim()
   );
 
-  // Reader modal navigation
   const openArticle = useMemo(
     () => (openArticleId ? ARTICLES.find((a) => a.id === openArticleId) ?? null : null),
     [openArticleId]
@@ -406,20 +331,10 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleToggleSidebarResponsive = () => {
-    if (window.innerWidth < 1024) {
-      setMobileSidebarOpen((v) => !v);
-    } else {
-      setSidebarOpen((v) => !v);
-    }
-  };
-
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--ds-background-secondary)] text-[var(--ds-foreground-primary)]">
       {/* 1. POND TOP WINDOW CHROME BAR */}
       <PondChrome
-        sidebarOpen={sidebarOpen}
-        onToggleSidebar={handleToggleSidebarResponsive}
         inspectorOpen={inspectorOpen}
         onToggleInspector={() => setInspectorOpen((v) => !v)}
         canGoBack={historyIndex > 0}
@@ -436,20 +351,26 @@ export const App: React.FC = () => {
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
       />
 
-      {/* 2. POND WORKSPACE SHELL: Far-Left Rail + Rounded Inner 3-Pane Window */}
+      {/* 2. POND WORKSPACE SHELL: Far-Left Rail + Clean Rounded Inner Window (No Redundant Sidebar!) */}
       <div className="flex min-h-0 flex-1 overflow-hidden pb-1.5 pl-1.5 pr-1.5 sm:pb-2 sm:pl-0 sm:pr-2">
-        {/* Far-left Icon Rail (desktop/tablet) */}
         <PondRail
           activeSection={activeRailSection}
           viewMode={viewMode}
-          savedCount={bookmarks.length}
+          onSelectSplit={() => {
+            setSearchQuery('');
+            pushSnapshot({
+              delegation: null,
+              category: 'tout',
+              format: 'tous',
+              viewMode: 'split',
+            });
+          }}
           onSelectLibrary={() => {
             setSearchQuery('');
             pushSnapshot({
               delegation: null,
               category: 'tout',
               format: 'tous',
-              savedOnly: false,
               viewMode: 'grid',
             });
           }}
@@ -459,8 +380,7 @@ export const App: React.FC = () => {
               delegation: null,
               category: 'audio',
               format: 'tous',
-              savedOnly: false,
-              viewMode: viewMode === 'map' ? 'grid' : viewMode,
+              viewMode: viewMode === 'map' ? 'split' : viewMode,
             })
           }
           onSelectImages={() =>
@@ -468,51 +388,19 @@ export const App: React.FC = () => {
               delegation: null,
               category: 'tout',
               format: 'en-images',
-              savedOnly: false,
-              viewMode: viewMode === 'map' ? 'grid' : viewMode,
-            })
-          }
-          onSelectSaved={() =>
-            pushSnapshot({
-              delegation: null,
-              category: 'tout',
-              format: 'tous',
-              savedOnly: true,
-              viewMode: 'grid',
+              viewMode: viewMode === 'map' ? 'split' : viewMode,
             })
           }
           onStartParcours={handleStartParcours}
           onPickRandom={handlePickRandom}
         />
 
-        {/* Rounded Inner White Workspace Frame (Pond's signature container) */}
+        {/* Rounded Inner White Workspace Container */}
         <div
           style={{ boxShadow: 'var(--ds-shadow-window)' }}
           className="flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-[12px] bg-[var(--ds-background-primary)]"
         >
-          {/* Left Library Sidebar (Desktop) */}
-          {sidebarOpen && (
-            <div className="hidden h-full lg:block">
-              <PondSidebar
-                activeCategory={activeCategory}
-                selectedDelegation={selectedDelegation}
-                formatFilter={formatFilter}
-                savedOnly={savedOnly}
-                savedCount={bookmarks.length}
-                countsByDelegation={countsByDelegation}
-                countsByCategory={countsByCategory}
-                onResetAll={handleResetAll}
-                onSelectCategory={(cat) => pushSnapshot({ category: cat, savedOnly: false })}
-                onSelectDelegation={(del) => pushSnapshot({ delegation: del, savedOnly: false })}
-                onSelectFormat={(fmt) => pushSnapshot({ format: fmt, savedOnly: false })}
-                onToggleSavedOnly={(en) => pushSnapshot({ savedOnly: en })}
-                onStartParcours={handleStartParcours}
-                onPickRandom={handlePickRandom}
-              />
-            </div>
-          )}
-
-          {/* CENTER STAGE: Pond Inline Search Chrome + Gallery / Split / Map */}
+          {/* CENTER STAGE: Inline Search + Compact Filter Popover + Gallery / Split / Map */}
           <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--ds-background-primary)]">
             {/* Pond 44px Search & Filter Toolbar */}
             <div className="flex h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[var(--ds-border-subtle)] px-3.5">
@@ -523,8 +411,8 @@ export const App: React.FC = () => {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Rechercher une commune, un sujet, une question…"
-                  aria-label="Rechercher dans la bibliothèque du magazine"
+                  placeholder="Rechercher une commune, un récit, une question…"
+                  aria-label="Rechercher dans le magazine N° 195"
                   className="w-full min-w-0 bg-transparent text-[13px] text-[var(--ds-foreground-primary)] placeholder:text-[var(--ds-foreground-tertiary)] focus:outline-none"
                 />
                 {searchQuery && (
@@ -539,9 +427,9 @@ export const App: React.FC = () => {
                 )}
               </div>
 
-              {/* Active Filter Chips (compact inline Pond chips) */}
+              {/* Active Filter Chips */}
               {hasActiveFilters && (
-                <div className="hidden items-center gap-1 xl:flex">
+                <div className="hidden items-center gap-1 md:flex">
                   {selectedDelegation && (
                     <button
                       type="button"
@@ -562,31 +450,46 @@ export const App: React.FC = () => {
                       <X className="h-2.5 w-2.5" />
                     </button>
                   )}
+                  {formatFilter !== 'tous' && (
+                    <button
+                      type="button"
+                      onClick={() => pushSnapshot({ format: 'tous' })}
+                      className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--ds-surface-secondary)] px-2 py-0.5 text-[11px] font-medium text-[var(--ds-foreground-primary)]"
+                    >
+                      {formatFilter === 'lecture-courte'
+                        ? 'Lecture courte'
+                        : formatFilter === 'audio'
+                          ? 'Audio'
+                          : 'En images'}
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleResetAll}
                     className="px-1 text-[11px] text-[var(--ds-foreground-tertiary)] hover:text-[var(--ds-foreground-primary)]"
                   >
-                    Réinitialiser
+                    Tout voir
                   </button>
                 </div>
               )}
 
-              {/* Right Pond Toolbar Actions: Filter Popover + Density */}
+              {/* Right Toolbar Controls: Unified Pond Filter Menu + Grid Density */}
               <div className="relative flex shrink-0 items-center gap-0.5" ref={filterBtnRef}>
                 <button
                   type="button"
                   onClick={() => setFilterPopoverOpen((v) => !v)}
                   aria-expanded={filterPopoverOpen}
-                  aria-label="Filtrer par format"
-                  title="Filtrer par format"
-                  className={`focus-ring flex h-7 w-7 items-center justify-center rounded-[7px] transition-colors ${
-                    formatFilter !== 'tous' || filterPopoverOpen
-                      ? 'bg-[var(--ds-accent-tint)] text-[var(--ds-accent-foreground)]'
+                  aria-label="Filtrer par délégation, rubrique ou format"
+                  title="Filtrer"
+                  className={`focus-ring inline-flex h-7 items-center gap-1 rounded-[7px] px-2 text-[12px] transition-colors ${
+                    hasActiveFilters || filterPopoverOpen
+                      ? 'bg-[var(--ds-accent-tint)] font-medium text-[var(--ds-accent-foreground)]'
                       : 'text-[var(--ds-foreground-tertiary)] hover:bg-[var(--ds-surface-secondary)] hover:text-[var(--ds-foreground-primary)]'
                   }`}
                 >
                   <ListFilter className="h-[14px] w-[14px]" />
+                  <span className="hidden sm:inline">Filtrer</span>
                 </button>
 
                 {viewMode !== 'map' && (
@@ -606,56 +509,113 @@ export const App: React.FC = () => {
                   </button>
                 )}
 
-                {/* Pond Filter Menu Popover */}
+                {/* Unified Pond Filter Menu (Délégations + Rubriques + Formats) */}
                 {filterPopoverOpen && (
                   <div
                     role="dialog"
-                    aria-label="Filtrer les récits par format"
+                    aria-label="Filtrer les récits"
                     style={{ boxShadow: 'var(--ds-shadow-popover)' }}
-                    className="animate-popover absolute right-0 top-[calc(100%+6px)] z-40 w-[210px] rounded-[10px] bg-[var(--ds-background-elevated)] p-1.5"
+                    className="animate-popover pond-scroll absolute right-0 top-[calc(100%+6px)] z-40 max-h-[75vh] w-[280px] overflow-y-auto rounded-[11px] bg-[var(--ds-background-elevated)] p-2.5"
                   >
-                    <div className="px-2 py-1 text-[11px] font-medium text-[var(--ds-foreground-tertiary)]">
+                    <div className="mb-1.5 flex items-center justify-between px-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ds-foreground-tertiary)]">
+                        Délégations (44)
+                      </span>
+                      {hasActiveFilters && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleResetAll();
+                            setFilterPopoverOpen(false);
+                          }}
+                          className="text-[11px] font-medium text-[var(--ds-accent-foreground)] hover:underline"
+                        >
+                          Réinitialiser
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {DELEGATIONS.map((del) => {
+                        const active = selectedDelegation === del.id;
+                        return (
+                          <button
+                            key={del.id}
+                            type="button"
+                            onClick={() => pushSnapshot({ delegation: active ? null : del.id })}
+                            className={`rounded-[6px] px-2 py-1 text-[11.5px] transition-colors ${
+                              active
+                                ? 'bg-[var(--ds-accent)] font-medium text-[var(--ds-accent-contrast)]'
+                                : 'bg-[var(--ds-surface-primary)] text-[var(--ds-foreground-secondary)] hover:bg-[var(--ds-surface-secondary)]'
+                            }`}
+                          >
+                            {del.shortName}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mb-1.5 mt-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--ds-foreground-tertiary)]">
+                      Rubriques
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {CATEGORIES.filter((c) => c.id !== 'tout').map((cat) => {
+                        const active = activeCategory === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() =>
+                              pushSnapshot({ category: active ? 'tout' : cat.id })
+                            }
+                            className={`rounded-[6px] px-2 py-1 text-[11.5px] transition-colors ${
+                              active
+                                ? 'bg-[var(--ds-accent)] font-medium text-[var(--ds-accent-contrast)]'
+                                : 'bg-[var(--ds-surface-primary)] text-[var(--ds-foreground-secondary)] hover:bg-[var(--ds-surface-secondary)]'
+                            }`}
+                          >
+                            {cat.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mb-1.5 mt-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--ds-foreground-tertiary)]">
                       Format
                     </div>
-                    {(
-                      [
-                        { id: 'tous', label: 'Tous les formats' },
-                        { id: 'lecture-courte', label: 'Lecture courte' },
-                        { id: 'audio', label: 'Audio' },
-                        { id: 'en-images', label: 'En images' },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          pushSnapshot({ format: opt.id });
-                          setFilterPopoverOpen(false);
-                        }}
-                        className={`flex w-full items-center justify-between rounded-[7px] px-2 py-1.5 text-left text-[12.5px] transition-colors ${
-                          formatFilter === opt.id
-                            ? 'bg-[var(--ds-accent-tint)] font-medium text-[var(--ds-accent-foreground)]'
-                            : 'text-[var(--ds-foreground-primary)] hover:bg-[var(--ds-surface-primary)]'
-                        }`}
-                      >
-                        <span>{opt.label}</span>
-                        {formatFilter === opt.id && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-[var(--ds-accent)]" />
-                        )}
-                      </button>
-                    ))}
+                    <div className="flex flex-wrap gap-1">
+                      {(
+                        [
+                          { id: 'tous', label: 'Tous' },
+                          { id: 'lecture-courte', label: 'Lecture courte' },
+                          { id: 'audio', label: 'Audio' },
+                          { id: 'en-images', label: 'En images' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => pushSnapshot({ format: opt.id })}
+                          className={`rounded-[6px] px-2 py-1 text-[11.5px] transition-colors ${
+                            formatFilter === opt.id
+                              ? 'bg-[var(--ds-accent)] font-medium text-[var(--ds-accent-contrast)]'
+                              : 'bg-[var(--ds-surface-primary)] text-[var(--ds-foreground-secondary)] hover:bg-[var(--ds-surface-secondary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* STAGE CANVAS: Grid, Split (Grid + Map), or Full Map */}
+            {/* STAGE CANVAS: Grid, Split (Grid + 207-Commune Map), or Full Map */}
             <div className="flex min-h-0 flex-1 overflow-hidden">
-              {/* Pond Visual Archive Grid (shown in 'grid' and 'split' modes) */}
               {viewMode !== 'map' && (
                 <div
-                  className={`pond-scroll flex-1 overflow-y-auto p-4 ${
-                    viewMode === 'split' ? 'border-r border-[var(--ds-border-subtle)]' : ''
+                  className={`pond-scroll flex-1 overflow-y-auto p-3.5 sm:p-4 ${
+                    viewMode === 'split' ? 'lg:border-r lg:border-[var(--ds-border-subtle)]' : ''
                   }`}
                 >
                   {filteredArticles.length > 0 ? (
@@ -675,21 +635,15 @@ export const App: React.FC = () => {
                           compact={compactGrid}
                           isSelected={selectedArticle?.id === article.id}
                           isHovered={hoveredArticleId === article.id}
-                          isBookmarked={bookmarks.includes(article.id)}
                           onHoverChange={(h) => setHoveredArticleId(h ? article.id : null)}
                           onSelect={() => {
                             setSelectedArticleId(article.id);
                             setSelectedPinArticleId(article.id);
-                            // On narrow mobile screens without side inspector, tap opens the calm reader directly
                             if (window.innerWidth < 1024) {
                               handleOpenArticle(article, 'pratique', null);
                             }
                           }}
                           onOpenReader={() => handleOpenArticle(article, 'pratique', null)}
-                          onToggleBookmark={(e) => {
-                            e.stopPropagation();
-                            handleToggleBookmark(article.id);
-                          }}
                           cardRef={(el) => {
                             cardRefs.current[article.id] = el;
                           }}
@@ -710,16 +664,16 @@ export const App: React.FC = () => {
                         className="focus-ring mt-4 inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--ds-accent)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ds-accent-contrast)] hover:bg-[var(--ds-accent-hover)]"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        Afficher les 12 récits
+                        Afficher les {ARTICLES.length} récits
                       </button>
                     </div>
                   )}
                 </div>
               )}
 
-              {/* Interactive Green Loire-Atlantique Map (shown in 'split' and 'map' modes) */}
+              {/* Interactive Green Loire-Atlantique Map with 207 Communes + 0ms-Lag Icon Pins */}
               {viewMode !== 'grid' && (
-                <div className={viewMode === 'split' ? 'hidden w-[52%] lg:block' : 'flex-1'}>
+                <div className={viewMode === 'split' ? 'hidden w-[54%] lg:block' : 'flex-1'}>
                   <LoireAtlantiqueMap
                     articles={filteredArticles}
                     hoveredArticleId={hoveredArticleId}
@@ -735,7 +689,7 @@ export const App: React.FC = () => {
                       }
                     }}
                     onOpenArticle={(art) => handleOpenArticle(art, 'pratique', null)}
-                    onSelectDelegation={(del) => pushSnapshot({ delegation: del, savedOnly: false })}
+                    onSelectDelegation={(del) => pushSnapshot({ delegation: del })}
                   />
                 </div>
               )}
@@ -747,11 +701,9 @@ export const App: React.FC = () => {
             <div className="hidden h-full lg:block">
               <PondInspector
                 article={selectedArticle}
-                isBookmarked={Boolean(selectedArticle && bookmarks.includes(selectedArticle.id))}
-                onToggleBookmark={handleToggleBookmark}
                 onOpenFullReader={(art, tab) => handleOpenArticle(art, tab ?? 'pratique', null)}
-                onSelectDelegation={(del) => pushSnapshot({ delegation: del, savedOnly: false })}
-                onSelectCategory={(cat) => pushSnapshot({ category: cat, savedOnly: false })}
+                onSelectDelegation={(del) => pushSnapshot({ delegation: del })}
+                onSelectCategory={(cat) => pushSnapshot({ category: cat })}
                 onSelectArticle={(id) => {
                   setSelectedArticleId(id);
                   setSelectedPinArticleId(id);
@@ -763,38 +715,6 @@ export const App: React.FC = () => {
         </div>
       </div>
 
-      {/* MOBILE SLIDE-OVER SIDEBAR DRAWER */}
-      {mobileSidebarOpen && (
-        <div
-          role="presentation"
-          onClick={() => setMobileSidebarOpen(false)}
-          className="fixed inset-0 z-50 flex bg-black/35 backdrop-blur-[2px] lg:hidden"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="h-full max-w-[82vw] shadow-2xl"
-          >
-            <PondSidebar
-              activeCategory={activeCategory}
-              selectedDelegation={selectedDelegation}
-              formatFilter={formatFilter}
-              savedOnly={savedOnly}
-              savedCount={bookmarks.length}
-              countsByDelegation={countsByDelegation}
-              countsByCategory={countsByCategory}
-              onResetAll={handleResetAll}
-              onSelectCategory={(cat) => pushSnapshot({ category: cat, savedOnly: false })}
-              onSelectDelegation={(del) => pushSnapshot({ delegation: del, savedOnly: false })}
-              onSelectFormat={(fmt) => pushSnapshot({ format: fmt, savedOnly: false })}
-              onToggleSavedOnly={(en) => pushSnapshot({ savedOnly: en })}
-              onStartParcours={handleStartParcours}
-              onPickRandom={handlePickRandom}
-              onAfterMobileSelect={() => setMobileSidebarOpen(false)}
-            />
-          </div>
-        </div>
-      )}
-
       {/* POND ⌘K COMMAND MENU */}
       <CommandMenu
         open={commandMenuOpen}
@@ -805,7 +725,7 @@ export const App: React.FC = () => {
           setSelectedPinArticleId(art.id);
           handleOpenArticle(art, 'pratique', null);
         }}
-        onSelectDelegation={(del) => pushSnapshot({ delegation: del, savedOnly: false })}
+        onSelectDelegation={(del) => pushSnapshot({ delegation: del })}
         onChangeViewMode={(mode) => pushSnapshot({ viewMode: mode })}
         onStartParcours={handleStartParcours}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
@@ -816,8 +736,6 @@ export const App: React.FC = () => {
         <ArticleReaderModal
           article={openArticle}
           initialTab={readerInitialTab}
-          isBookmarked={bookmarks.includes(openArticle.id)}
-          onToggleBookmark={() => handleToggleBookmark(openArticle.id)}
           onClose={handleCloseReader}
           onNextArticle={handleNextInReader}
           onPrevArticle={parcoursIndex !== null ? handlePrevInReader : undefined}
