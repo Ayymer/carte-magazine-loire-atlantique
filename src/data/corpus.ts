@@ -1,5 +1,19 @@
-import type { DelegationId } from './loireAtlantiqueGeo';
-import type { MarkerIconKind } from './articles';
+import { COMMUNES_44, type CommuneGeo } from './communes44Geo';
+import { DELEGATIONS, type DelegationId } from './loireAtlantiqueGeo';
+
+export type MarkerIconKind =
+  | 'bike'
+  | 'heart'
+  | 'bird'
+  | 'trees'
+  | 'waves'
+  | 'utensils'
+  | 'school'
+  | 'home'
+  | 'coins'
+  | 'sprout'
+  | 'camera'
+  | 'landmark';
 
 export type GeoScopeId =
   | 'commune-unique'
@@ -7,7 +21,15 @@ export type GeoScopeId =
   | 'delegation'
   | 'departemental';
 
-export type ScopeFilter = 'tous' | 'carte' | 'multi-communes' | 'tout-le-44';
+export type MapScopeFilter = 'carte' | 'multi-communes' | 'mag195';
+
+export type ArchiveScopeFilter =
+  | 'tous'
+  | 'localises'
+  | 'commune-unique'
+  | 'multi-communes'
+  | 'departemental'
+  | 'delegation';
 
 export interface CorpusArticle {
   id: string;
@@ -42,35 +64,64 @@ export interface CorpusArticle {
   pageRef: string;
 }
 
+export interface CommuneStats {
+  commune: CommuneGeo;
+  delegationName: string;
+  articleCount: number;
+  singleCount: number;
+  multiCount: number;
+  latestIssue: number | null;
+}
+
+export interface IssueSummary {
+  issueNumber: number;
+  issueLabel: string;
+  publishedDate: string;
+  isoDate: string;
+  coverUrl: string;
+  pdfUrl: string;
+  calameoUrl: string;
+  issuePageUrl: string;
+  totalArticles: number;
+  localizedArticles: number;
+  multiCommuneArticles: number;
+  departementalArticles: number;
+  localizedPct: number;
+  communesCovered: number;
+}
+
+export interface CorpusMetrics {
+  total: number;
+  communeUnique: number;
+  multiCommunes: number;
+  localized: number;
+  localizedPct: number;
+  delegation: number;
+  delegationPct: number;
+  departemental: number;
+  departementalPct: number;
+  communesCovered: number;
+  communesTotal: number;
+  communesCoveredPct: number;
+  communesUncovered: number;
+  uncoveredPopulation: number;
+}
+
 export const ISSUE_NUMBERS: number[] = Array.from({ length: 20 }, (_, i) => 195 - i);
 
-export const RUBRIQUE_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
-  'Près de chez vous': { bg: '#E8F3EB', text: '#1F5A38', dot: '#1F5A38' },
-  'Grand Dossier': { bg: '#EFEBE4', text: '#5B4636', dot: '#7C5D46' },
-  Agenda: { bg: '#EDF2F7', text: '#2B4C7E', dot: '#3B66A6' },
-  'Quoi de neuf ?': { bg: '#E6F4F1', text: '#165E57', dot: '#1D7A71' },
-  'Vos initiatives': { bg: '#FEF3E2', text: '#8C4E03', dot: '#C26D05' },
-  'En images': { bg: '#F3ECEF', text: '#6B2D4B', dot: '#8E3E65' },
-  Portrait: { bg: '#F4EDE6', text: '#6D3B26', dot: '#9A5437' },
-  "C'est voté": { bg: '#E9EEF5', text: '#283F63', dot: '#3B5C8F' },
-  'Je me souviens': { bg: '#F2EFE6', text: '#5D5236', dot: '#84744B' },
-  "Je m'engage": { bg: '#EAF5EE', text: '#1B5E3A', dot: '#278352' },
-  'À votre service': { bg: '#EDF4EC', text: '#2E5930', dot: '#427C45' },
-  'Bon à savoir': { bg: '#F5F1E6', text: '#6B5621', dot: '#9A7C30' },
-  'La BD': { bg: '#F5ECE9', text: '#7A3524', dot: '#B04E36' },
-  Édito: { bg: '#EFEFEF', text: '#3F4742', dot: '#5B6760' },
-  'Au quotidien': { bg: '#ECF3F0', text: '#275242', dot: '#397660' },
-  'Tribunes politiques': { bg: '#F1F2F1', text: '#4C5450', dot: '#6D7772' },
-};
+export const DELEGATION_NAME_BY_ID: Record<DelegationId, string> = Object.fromEntries(
+  DELEGATIONS.map((d) => [d.id, d.name])
+) as Record<DelegationId, string>;
 
-export function getRubriqueStyle(rubrique: string) {
-  return (
-    RUBRIQUE_COLORS[rubrique] ?? {
-      bg: '#EEF2EF',
-      text: '#364A3E',
-      dot: '#4E6B5A',
-    }
-  );
+export const COMMUNE_BY_CODE: Map<string, CommuneGeo> = new Map(
+  COMMUNES_44.map((c) => [c.code, c])
+);
+
+export function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 }
 
 let cachedCorpus: CorpusArticle[] | null = null;
@@ -84,4 +135,146 @@ export async function loadCorpus(): Promise<CorpusArticle[]> {
   const data = (await res.json()) as CorpusArticle[];
   cachedCorpus = data;
   return data;
+}
+
+export function computeCorpusMetrics(corpus: CorpusArticle[]): CorpusMetrics {
+  const total = corpus.length;
+  let communeUnique = 0;
+  let multiCommunes = 0;
+  let delegation = 0;
+  let departemental = 0;
+  const covered = new Set<string>();
+
+  for (const a of corpus) {
+    if (a.geoScope === 'commune-unique') communeUnique += 1;
+    else if (a.geoScope === 'multi-communes') multiCommunes += 1;
+    else if (a.geoScope === 'delegation') delegation += 1;
+    else departemental += 1;
+    for (const code of a.communeCodes) covered.add(code);
+  }
+
+  const localized = communeUnique + multiCommunes;
+  const communesTotal = COMMUNES_44.length;
+  const communesCovered = covered.size;
+  const uncoveredList = COMMUNES_44.filter((c) => !covered.has(c.code));
+  const uncoveredPopulation = uncoveredList.reduce((sum, c) => sum + c.population, 0);
+
+  return {
+    total,
+    communeUnique,
+    multiCommunes,
+    localized,
+    localizedPct: total ? Math.round((localized / total) * 1000) / 10 : 0,
+    delegation,
+    delegationPct: total ? Math.round((delegation / total) * 1000) / 10 : 0,
+    departemental,
+    departementalPct: total ? Math.round((departemental / total) * 1000) / 10 : 0,
+    communesCovered,
+    communesTotal,
+    communesCoveredPct: communesTotal ? Math.round((communesCovered / communesTotal) * 1000) / 10 : 0,
+    communesUncovered: uncoveredList.length,
+    uncoveredPopulation,
+  };
+}
+
+export function buildCommuneStats(corpus: CorpusArticle[]): CommuneStats[] {
+  const counts = new Map<
+    string,
+    { total: number; single: number; multi: number; latestIssue: number | null }
+  >();
+
+  for (const a of corpus) {
+    for (const code of a.communeCodes) {
+      const prev = counts.get(code) ?? { total: 0, single: 0, multi: 0, latestIssue: null };
+      prev.total += 1;
+      if (a.isMultiCommune) prev.multi += 1;
+      else prev.single += 1;
+      if (prev.latestIssue === null || a.issueNumber > prev.latestIssue) {
+        prev.latestIssue = a.issueNumber;
+      }
+      counts.set(code, prev);
+    }
+  }
+
+  return COMMUNES_44.map((commune) => {
+    const entry = counts.get(commune.code);
+    return {
+      commune,
+      delegationName: DELEGATION_NAME_BY_ID[commune.delegationId],
+      articleCount: entry?.total ?? 0,
+      singleCount: entry?.single ?? 0,
+      multiCount: entry?.multi ?? 0,
+      latestIssue: entry?.latestIssue ?? null,
+    };
+  });
+}
+
+export function buildIssueSummaries(corpus: CorpusArticle[]): IssueSummary[] {
+  const byIssue = new Map<number, CorpusArticle[]>();
+  for (const a of corpus) {
+    const list = byIssue.get(a.issueNumber) ?? [];
+    list.push(a);
+    byIssue.set(a.issueNumber, list);
+  }
+
+  return ISSUE_NUMBERS.map((issueNumber) => {
+    const items = byIssue.get(issueNumber) ?? [];
+    const first = items[0];
+    const localized = items.filter(
+      (a) => a.geoScope === 'commune-unique' || a.geoScope === 'multi-communes'
+    );
+    const multi = items.filter((a) => a.geoScope === 'multi-communes');
+    const dep = items.filter((a) => a.geoScope === 'departemental');
+    const communes = new Set<string>();
+    for (const a of localized) {
+      for (const code of a.communeCodes) communes.add(code);
+    }
+
+    return {
+      issueNumber,
+      issueLabel: first?.issueLabel ?? `N° ${issueNumber}`,
+      publishedDate: first?.publishedDate ?? '',
+      isoDate: first?.isoDate ?? '',
+      coverUrl: `./covers/mag-${issueNumber}.jpg`,
+      pdfUrl: first?.pdfUrl ?? '',
+      calameoUrl: first?.calameoUrl ?? '',
+      issuePageUrl: first?.issuePageUrl ?? '',
+      totalArticles: items.length,
+      localizedArticles: localized.length,
+      multiCommuneArticles: multi.length,
+      departementalArticles: dep.length,
+      localizedPct: items.length ? Math.round((localized.length / items.length) * 100) : 0,
+      communesCovered: communes.size,
+    };
+  });
+}
+
+export function getRelatedArticles(
+  article: CorpusArticle,
+  corpus: CorpusArticle[],
+  limit = 3
+): CorpusArticle[] {
+  const codeSet = new Set(article.communeCodes);
+  const scored: { article: CorpusArticle; score: number }[] = [];
+
+  for (const candidate of corpus) {
+    if (candidate.id === article.id) continue;
+    let score = 0;
+    const sharedCommunes = candidate.communeCodes.filter((c) => codeSet.has(c)).length;
+    if (sharedCommunes > 0) score += 10 + sharedCommunes * 3;
+    if (candidate.rubrique === article.rubrique) score += 4;
+    if (candidate.delegationId && candidate.delegationId === article.delegationId) score += 2;
+    if (candidate.isCuratedPhoto) score += 2;
+    if (score > 0) {
+      score += candidate.issueNumber * 0.01;
+      scored.push({ article: candidate, score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((s) => s.article);
+}
+
+export function formatNumberFr(value: number): string {
+  return value.toLocaleString('fr-FR');
 }

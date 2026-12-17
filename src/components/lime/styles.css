@@ -21,8 +21,10 @@
 @source "../../app";
 @source "../../pages";
 @source "../../src";
+@source "../../views";
 @source "../../components";
 @source "../../lib/lime";
+@source "../../App.tsx";
 @source not "../../lib/lime/lint";
 
 /* dark: matches inside the dark theme. Components never use it (tokens flip instead); it is here for
