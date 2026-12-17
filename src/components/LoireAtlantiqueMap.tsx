@@ -1,31 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LocateFixed, MapPin, Minus, Plus, X } from 'lucide-react';
-import type { Article, MarkerIconKind } from '../data/articles';
+import { Layers, LocateFixed, MapPin, Minus, Plus, X } from 'lucide-react';
+import type { CorpusArticle } from '../data/corpus';
 import {
   DELEGATIONS,
   MAP_VIEWBOX,
   NEIGHBOR_DEPARTMENTS,
   RIVERS,
   WATER_FEATURES,
-  projectCoord,
   type DelegationId,
 } from '../data/loireAtlantiqueGeo';
 import { COMMUNES_44, type CommuneGeo } from '../data/communes44Geo';
 
 interface LoireAtlantiqueMapProps {
-  articles: Article[];
-  hoveredArticleId: string | null;
+  articles: CorpusArticle[];
+  hoveredArticle: CorpusArticle | null;
+  selectedCommuneCode: string | null;
   selectedDelegation: DelegationId | null;
-  onHoverArticle: (id: string | null) => void;
-  onOpenArticle: (article: Article) => void;
+  onSelectCommune: (code: string | null) => void;
   onSelectDelegation: (id: DelegationId | null) => void;
+  onOpenArticle: (article: CorpusArticle) => void;
 }
 
 const DEFAULT_CENTER = { x: 486, y: 428 };
 const MIN_ZOOM = 0.88;
-const MAX_ZOOM = 4.2;
+const MAX_ZOOM = 4.4;
 
-// Key cities always readable at 1x zoom
 const MAJOR_CITY_CODES = new Set([
   '44109', // Nantes
   '44184', // Saint-Nazaire
@@ -39,111 +38,27 @@ const MAJOR_CITY_CODES = new Set([
   '44125', // Piriac-sur-Mer
 ]);
 
-/** Clean vector icon glyphs rendered directly inside SVG markers (0ms pan/zoom lag) */
-const renderMarkerGlyph = (kind: MarkerIconKind) => {
-  switch (kind) {
-    case 'bike':
-      return (
-        <g strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <circle cx="-5.5" cy="3.5" r="3" />
-          <circle cx="5.5" cy="3.5" r="3" />
-          <path d="M-5.5 3.5 L-1 -2.5 L4.5 -2.5 L5.5 3.5 M-1 -2.5 L0.5 3.5 M2.5 -5.5 L5 -5.5 L4.5 -2.5" />
-        </g>
-      );
-    case 'heart':
-      return (
-        <path
-          d="M0 5.6 C-3.8 2.8 -6.2 0.5 -6.2 -2.2 A3.3 3.3 0 0 1 0 -3.9 A3.3 3.3 0 0 1 6.2 -2.2 C6.2 0.5 3.8 2.8 0 5.6 Z"
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      );
-    case 'bird':
-      return (
-        <g strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <path d="M-6 4 C-3 1, -1 -4, 3.5 -4.5 C5 -4.6, 6 -3.5, 6 -2 C6 1, 2.5 4.5, -3.5 5.5 Z" />
-          <path d="M5.5 -2.8 L7.5 -2.5" />
-          <circle cx="3.2" cy="-2.2" r="0.6" fill="currentColor" stroke="none" />
-        </g>
-      );
-    case 'trees':
-      return (
-        <g strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <path d="M0 -6.2 L-4.8 1.5 H4.8 Z" />
-          <path d="M0 -2.2 L-5.6 4.2 H5.6 Z" />
-          <path d="M0 4.2 V6.8" />
-        </g>
-      );
-    case 'waves':
-      return (
-        <g strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <path d="M-6.5 -2.2 Q-3.2 -5 0 -2.2 T6.5 -2.2" />
-          <path d="M-6.5 2.5 Q-3.2 -0.3 0 2.5 T6.5 2.5" />
-        </g>
-      );
-    case 'utensils':
-      return (
-        <g strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <path d="M-3.5 -5.8 V-0.5 M-5.5 -5.8 V-1.5 C-5.5 0 -1.5 0 -1.5 -1.5 V-5.8 M-3.5 -0.5 V6" />
-          <path d="M3.8 -5.8 V6 M3.8 -5.8 C5.8 -4.5 5.8 -1 3.8 0" />
-        </g>
-      );
-    case 'school':
-      return (
-        <g strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <path d="M-6.5 -1.2 L0 -5 L6.5 -1.2 L0 2.6 Z" />
-          <path d="M-4 0.4 V4.5 C-2 5.8 2 5.8 4 4.5 V0.4" />
-        </g>
-      );
-    case 'home':
-      return (
-        <g strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <path d="M-6 -0.5 L0 -5.8 L6 -0.5" />
-          <path d="M-4.4 -1.5 V5.5 H4.4 V-1.5" />
-        </g>
-      );
-    case 'coins':
-      return (
-        <g strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <circle cx="-1.5" cy="-1.2" r="4.2" />
-          <path d="M2.8 -1.5 A4.2 4.2 0 1 1 -1.5 3.2" />
-        </g>
-      );
-    case 'sprout':
-      return (
-        <g strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <path d="M0 6 V-1.5" />
-          <path d="M0 0.5 C0 -3.5 3.5 -5.5 6 -5 C6 -1.5 3.5 0.8 0 0.5 Z" />
-          <path d="M0 2 C0 -1.5 -3.2 -3.2 -5.5 -2.6 C-5.5 0.5 -3.2 2.4 0 2 Z" />
-        </g>
-      );
-    case 'camera':
-      return (
-        <g strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <rect x="-6.2" y="-3.2" width="12.4" height="8.6" rx="2" />
-          <path d="M-2.5 -3.2 L-1.5 -5.2 H1.5 L2.5 -3.2" />
-          <circle cx="0" cy="1.1" r="2.2" />
-        </g>
-      );
-    case 'landmark':
-    default:
-      return (
-        <g strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <path d="M-6 -2 L0 -5.8 L6 -2 Z" />
-          <path d="M-4.2 -2 V4 M0 -2 V4 M4.2 -2 V4 M-6.2 4.5 H6.2" />
-        </g>
-      );
-  }
-};
+const COMMUNE_BY_CODE = new Map<string, CommuneGeo>(
+  COMMUNES_44.map((c) => [c.code, c])
+);
+
+function getDensityFill(count: number): string {
+  if (count === 0) return '#F7FAF8';
+  if (count <= 2) return '#E1F1E6';
+  if (count <= 6) return '#C0E2CB';
+  if (count <= 18) return '#89C59F';
+  if (count <= 50) return '#4D9B6C';
+  return '#246C43';
+}
 
 export const LoireAtlantiqueMap: React.FC<LoireAtlantiqueMapProps> = ({
   articles,
-  hoveredArticleId,
+  hoveredArticle,
+  selectedCommuneCode,
   selectedDelegation,
-  onHoverArticle,
-  onOpenArticle,
+  onSelectCommune,
   onSelectDelegation,
+  onOpenArticle,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 720, height: 700 });
@@ -183,336 +98,364 @@ export const LoireAtlantiqueMap: React.FC<LoireAtlantiqueMapProps> = ({
     return () => ro.disconnect();
   }, []);
 
-  const baseScale = useMemo(() => {
-    return Math.min(size.width / 880, size.height / 740);
-  }, [size.width, size.height]);
-
-  const scale = baseScale * zoom;
-
-  const viewBox = useMemo(() => {
-    const centerX = DEFAULT_CENTER.x - pan.x / scale;
-    const centerY = DEFAULT_CENTER.y - pan.y / scale;
-    const vw = size.width / scale;
-    const vh = size.height / scale;
+  // Index filtered articles by EVERY commune they mention (single + multi-commune!)
+  const { communeCounts, communeArticles, multiMentionCounts, coveredCount } = useMemo(() => {
+    const counts = new Map<string, number>();
+    const multiCounts = new Map<string, number>();
+    const mapArts = new Map<string, CorpusArticle[]>();
+    for (const art of articles) {
+      for (const code of art.communeCodes) {
+        counts.set(code, (counts.get(code) ?? 0) + 1);
+        if (art.isMultiCommune) {
+          multiCounts.set(code, (multiCounts.get(code) ?? 0) + 1);
+        }
+        const list = mapArts.get(code);
+        if (list) list.push(art);
+        else mapArts.set(code, [art]);
+      }
+    }
     return {
-      vx: centerX - vw / 2,
-      vy: centerY - vh / 2,
-      vw,
-      vh,
+      communeCounts: counts,
+      communeArticles: mapArts,
+      multiMentionCounts: multiCounts,
+      coveredCount: counts.size,
     };
-  }, [pan.x, pan.y, scale, size.width, size.height]);
+  }, [articles]);
 
-  const svgToPx = useCallback(
-    (sx: number, sy: number) => ({
-      x: (sx - viewBox.vx) * scale,
-      y: (sy - viewBox.vy) * scale,
-    }),
-    [viewBox.vx, viewBox.vy, scale]
+  // Active multi-commune highlight set from hovered article
+  const hoveredArticleCodes = useMemo(
+    () => new Set(hoveredArticle?.communeCodes ?? []),
+    [hoveredArticle]
   );
 
-  // Smooth cursor-anchored mouse-wheel / trackpad zoom
-  const handleWheel = useCallback(
-    (e: WheelEvent) => {
-      e.preventDefault();
-      const el = containerRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const cursorX = e.clientX - rect.left;
-      const cursorY = e.clientY - rect.top;
+  // Curved connecting arcs for multi-commune hovered articles
+  const multiArcs = useMemo(() => {
+    if (!hoveredArticle || hoveredArticle.communeCodes.length < 2) return [];
+    const primary = COMMUNE_BY_CODE.get(hoveredArticle.primaryCommuneCode);
+    if (!primary) return [];
+    return hoveredArticle.communeCodes
+      .slice(1)
+      .map((code) => {
+        const target = COMMUNE_BY_CODE.get(code);
+        if (!target) return null;
+        const mx = (primary.cx + target.cx) / 2;
+        const my = (primary.cy + target.cy) / 2;
+        const dx = target.cx - primary.cx;
+        const dy = target.cy - primary.cy;
+        const dist = Math.hypot(dx, dy) || 1;
+        // Subtle curve perpendicular to segment
+        const bend = Math.min(34, dist * 0.16);
+        const cx = mx - (dy / dist) * bend;
+        const cy = my + (dx / dist) * bend;
+        return {
+          code,
+          name: target.name,
+          d: `M${primary.cx.toFixed(1)},${primary.cy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${target.cx.toFixed(1)},${target.cy.toFixed(1)}`,
+          tx: target.cx,
+          ty: target.cy,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }, [hoveredArticle]);
 
-      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-      setZoom((prevZoom) => {
-        const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number((prevZoom * factor).toFixed(3))));
-        if (nextZoom === prevZoom) return prevZoom;
+  // Compute SVG viewBox
+  const viewBox = useMemo(() => {
+    const aspect = size.width / Math.max(1, size.height);
+    const baseW = MAP_VIEWBOX.width / zoom;
+    const baseH = MAP_VIEWBOX.height / zoom;
+    let vbW = baseW;
+    let vbH = baseH;
+    if (aspect > baseW / baseH) {
+      vbW = baseH * aspect;
+    } else {
+      vbH = baseW / aspect;
+    }
+    const minX = DEFAULT_CENTER.x + pan.x - vbW / 2;
+    const minY = DEFAULT_CENTER.y + pan.y - vbH / 2;
+    return { minX, minY, width: vbW, height: vbH };
+  }, [size, zoom, pan]);
 
-        const ratio = nextZoom / prevZoom;
-        const dxFromCenter = cursorX - size.width / 2;
-        const dyFromCenter = cursorY - size.height / 2;
+  const invScale = 1 / Math.pow(zoom, 0.82);
 
-        setPan((prevPan) => {
-          if (nextZoom <= 1.01) return { x: 0, y: 0 };
-          const nx = dxFromCenter - (dxFromCenter - prevPan.x) * ratio;
-          const ny = dyFromCenter - (dyFromCenter - prevPan.y) * ratio;
-          const maxX = size.width * 0.65 * nextZoom;
-          const maxY = size.height * 0.65 * nextZoom;
-          return {
-            x: Math.max(-maxX, Math.min(maxX, nx)),
-            y: Math.max(-maxY, Math.min(maxY, ny)),
-          };
-        });
+  // Pan & Zoom handlers
+  const handleWheel = useCallback((e: React.WheelEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+    setZoom((z) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number((z * factor).toFixed(3)))));
+  }, []);
 
-        return nextZoom;
-      });
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      if (e.button !== 0) return;
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      dragRef.current = {
+        active: true,
+        moved: false,
+        startX: e.clientX,
+        startY: e.clientY,
+        origPanX: pan.x,
+        origPanY: pan.y,
+      };
+      setIsDragging(true);
     },
-    [size.width, size.height]
+    [pan]
   );
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    el.addEventListener('wheel', handleWheel, { passive: false });
-    return () => el.removeEventListener('wheel', handleWheel);
-  }, [handleWheel]);
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      if (!dragRef.current.active) return;
+      const dxPx = e.clientX - dragRef.current.startX;
+      const dyPx = e.clientY - dragRef.current.startY;
+      if (Math.hypot(dxPx, dyPx) > 4) {
+        dragRef.current.moved = true;
+      }
+      const scaleX = viewBox.width / Math.max(1, size.width);
+      const scaleY = viewBox.height / Math.max(1, size.height);
+      const nextX = Math.max(-280, Math.min(280, dragRef.current.origPanX - dxPx * scaleX));
+      const nextY = Math.max(-240, Math.min(240, dragRef.current.origPanY - dyPx * scaleY));
+      setPan({ x: nextX, y: nextY });
+    },
+    [size, viewBox]
+  );
 
-  const scaleBar = useMemo(() => {
-    const targetKm = zoom >= 3.0 ? 5 : zoom >= 1.9 ? 10 : zoom >= 1.25 ? 20 : 50;
-    const pxWidth = (MAP_VIEWBOX.pxFor50Km / 50) * targetKm * scale;
-    return { km: targetKm, width: Math.max(64, Math.min(180, pxWidth)) };
-  }, [zoom, scale]);
+  const handlePointerUp = useCallback(() => {
+    dragRef.current.active = false;
+    setIsDragging(false);
+  }, []);
 
-  const handleZoomIn = () => setZoom((z) => Math.min(MAX_ZOOM, Number((z * 1.35).toFixed(2))));
-  const handleZoomOut = () =>
-    setZoom((z) => {
-      const next = Math.max(MIN_ZOOM, Number((z / 1.35).toFixed(2)));
-      if (next <= 1.02) setPan({ x: 0, y: 0 });
-      return next;
-    });
+  const handleZoomIn = () => setZoom((z) => Math.min(MAX_ZOOM, Number((z * 1.28).toFixed(3))));
+  const handleZoomOut = () => setZoom((z) => Math.max(MIN_ZOOM, Number((z / 1.28).toFixed(3))));
   const handleResetView = () => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
   };
 
-  // Pointer panning — NEVER capture pointer when pressing on a pin or HUD control!
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const target = e.target as Element;
-    if (target.closest('button, a, [data-map-hud="true"], [data-map-pin]')) {
+  // Focus gently on selected commune when chosen from search/reader
+  useEffect(() => {
+    if (!selectedCommuneCode) return;
+    const c = COMMUNE_BY_CODE.get(selectedCommuneCode);
+    if (!c) return;
+    setPan({
+      x: Math.max(-260, Math.min(260, c.cx - DEFAULT_CENTER.x)),
+      y: Math.max(-220, Math.min(220, c.cy - DEFAULT_CENTER.y)),
+    });
+    setZoom((z) => Math.max(z, 1.55));
+  }, [selectedCommuneCode]);
+
+  // Visible count badges (progressive by zoom so 169 communes stay legible & calm!)
+  const visibleBadges = useMemo(() => {
+    const items: { commune: CommuneGeo; count: number; isHighlight: boolean }[] = [];
+    for (const c of COMMUNES_44) {
+      const count = communeCounts.get(c.code) ?? 0;
+      const isHighlight =
+        c.code === selectedCommuneCode ||
+        c.code === hoveredCommune?.code ||
+        hoveredArticleCodes.has(c.code);
+      if (count === 0 && !isHighlight) continue;
+
+      // Show top hubs at 1x zoom, progressively reveal all covered communes as user zooms in
+      const showByDensity =
+        isHighlight ||
+        zoom >= 2.2 ||
+        (zoom >= 1.45 && count >= 4) ||
+        count >= 12 ||
+        (coveredCount <= 28 && count >= 1);
+
+      if (showByDensity) {
+        items.push({ commune: c, count, isHighlight });
+      }
+    }
+    return items.sort((a, b) => Number(a.isHighlight) - Number(b.isHighlight) || a.count - b.count);
+  }, [communeCounts, selectedCommuneCode, hoveredCommune, hoveredArticleCodes, zoom, coveredCount]);
+
+  // Visible city labels
+  const visibleCityLabels = useMemo(() => {
+    return COMMUNES_44.filter((c) => {
+      if (
+        c.code === selectedCommuneCode ||
+        c.code === hoveredCommune?.code ||
+        hoveredArticleCodes.has(c.code)
+      ) {
+        return true;
+      }
+      if (MAJOR_CITY_CODES.has(c.code)) return true;
+      if (zoom >= 2.3 && (communeCounts.get(c.code) ?? 0) >= 3) return true;
+      if (zoom >= 3.2) return true;
+      return false;
+    });
+  }, [selectedCommuneCode, hoveredCommune, hoveredArticleCodes, zoom, communeCounts]);
+
+  const activeDelegationObj = useMemo(
+    () => (selectedDelegation ? DELEGATIONS.find((d) => d.id === selectedDelegation) ?? null : null),
+    [selectedDelegation]
+  );
+
+  const selectedCommuneObj = useMemo(
+    () => (selectedCommuneCode ? COMMUNE_BY_CODE.get(selectedCommuneCode) ?? null : null),
+    [selectedCommuneCode]
+  );
+
+  // Dynamic scale bar (approx 110 km across 780 SVG units => 0.141 km/unit)
+  const scaleBar = useMemo(() => {
+    const kmPerPx = (viewBox.width * 0.141) / Math.max(1, size.width);
+    const targetKm = kmPerPx * 82;
+    const nice = [1, 2, 5, 10, 15, 20, 25, 30].find((v) => v >= targetKm) ?? 30;
+    const width = Math.max(48, Math.min(110, Math.round(nice / kmPerPx)));
+    return { km: nice, width };
+  }, [viewBox.width, size.width]);
+
+  const handleCommuneClick = (commune: CommuneGeo) => {
+    if (dragRef.current.moved) return;
+    if (selectedCommuneCode === commune.code) {
+      onSelectCommune(null);
       return;
     }
-    dragRef.current = {
-      active: true,
-      moved: false,
-      startX: e.clientX,
-      startY: e.clientY,
-      origPanX: pan.x,
-      origPanY: pan.y,
-    };
-    setIsDragging(true);
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current.active) return;
-    const dx = e.clientX - dragRef.current.startX;
-    const dy = e.clientY - dragRef.current.startY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
-      dragRef.current.moved = true;
+    const list = communeArticles.get(commune.code) ?? [];
+    if (list.length === 1 && selectedCommuneCode === null && articles.length <= 25) {
+      onOpenArticle(list[0]);
+      return;
     }
-    const maxPanX = size.width * 0.65 * zoom;
-    const maxPanY = size.height * 0.65 * zoom;
-    setPan({
-      x: Math.max(-maxPanX, Math.min(maxPanX, dragRef.current.origPanX + dx)),
-      y: Math.max(-maxPanY, Math.min(maxPanY, dragRef.current.origPanY + dy)),
-    });
+    onSelectCommune(commune.code);
   };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current.active) return;
-    dragRef.current.active = false;
-    setIsDragging(false);
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-  };
-
-  const markers = useMemo(
-    () =>
-      articles.map((article) => {
-        const pt = projectCoord(article.coordinates.lon, article.coordinates.lat);
-        return { article, sx: pt.x, sy: pt.y };
-      }),
-    [articles]
-  );
-
-  const activeArticleCommuneCode = useMemo(() => {
-    if (!hoveredArticleId) return null;
-    return articles.find((a) => a.id === hoveredArticleId)?.communeCode ?? null;
-  }, [articles, hoveredArticleId]);
-
-  const visibleCityLabels = useMemo(() => {
-    if (zoom >= 2.2) return COMMUNES_44;
-    if (zoom >= 1.45) {
-      return COMMUNES_44.filter((c) => c.population >= 5500 || MAJOR_CITY_CODES.has(c.code));
-    }
-    return COMMUNES_44.filter((c) => MAJOR_CITY_CODES.has(c.code));
-  }, [zoom]);
-
-  const invScale = 1 / scale;
-
-  const hoveredMarker = useMemo(
-    () => (hoveredArticleId ? markers.find((m) => m.article.id === hoveredArticleId) ?? null : null),
-    [markers, hoveredArticleId]
-  );
-
-  const hoverTooltipPos = useMemo(() => {
-    if (!hoveredMarker) return null;
-    return svgToPx(hoveredMarker.sx, hoveredMarker.sy);
-  }, [hoveredMarker, svgToPx]);
-
-  const activeDelegationObj = selectedDelegation
-    ? DELEGATIONS.find((d) => d.id === selectedDelegation)
-    : null;
 
   return (
     <div
       ref={containerRef}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-      className={`relative h-full w-full select-none overflow-hidden bg-[#DCECE2] ${
-        isDragging ? 'cursor-grabbing' : 'cursor-grab'
-      }`}
-      aria-label="Carte interactive des articles en Loire-Atlantique"
+      className="relative h-full w-full select-none overflow-hidden bg-[#DCECE2]"
     >
-      {/* Single-Source-of-Truth Cartographic SVG (zero overlapping borders!) */}
       <svg
-        viewBox={`${viewBox.vx} ${viewBox.vy} ${viewBox.vw} ${viewBox.vh}`}
-        className="block h-full w-full"
         role="img"
-        aria-label="Carte de la Loire-Atlantique et de ses 207 communes"
+        aria-label="Carte interactive des 207 communes de Loire-Atlantique"
+        viewBox={`${viewBox.minX} ${viewBox.minY} ${viewBox.width} ${viewBox.height}`}
+        className={`h-full w-full touch-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onClick={() => {
+          if (!dragRef.current.moved && selectedCommuneCode) {
+            onSelectCommune(null);
+          }
+        }}
       >
         <defs>
           <pattern id="marsh-pattern" width="8" height="8" patternUnits="userSpaceOnUse">
-            <path
-              d="M1 4 H4 M5 7 H7.5 M2 1.5 H3.5"
-              stroke="#7B9A85"
-              strokeWidth="0.7"
-              strokeOpacity="0.6"
-              strokeLinecap="round"
-            />
+            <path d="M1 5 H4 M5 2 H8" stroke="#6E957D" strokeWidth="0.65" strokeOpacity="0.45" />
           </pattern>
-          <filter id="pin-shadow" x="-40%" y="-40%" width="180%" height="180%">
-            <feDropShadow dx="0" dy="1.8" stdDeviation="2" floodColor="#14261C" floodOpacity="0.24" />
+          <filter id="badge-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="1.4" stdDeviation="1.6" floodColor="#14261C" floodOpacity="0.22" />
           </filter>
         </defs>
 
-        {/* 1. Ocean background */}
+        {/* 1. Atlantic Ocean background */}
         <rect
-          x={viewBox.vx - 500}
-          y={viewBox.vy - 500}
-          width={viewBox.vw + 1000}
-          height={viewBox.vh + 1000}
+          x={viewBox.minX - 200}
+          y={viewBox.minY - 200}
+          width={viewBox.width + 400}
+          height={viewBox.height + 400}
           fill="#DCECE2"
         />
 
-        {/* 2. Neighboring departments underneath (no conflicting stroke along 44 edge) */}
-        <g aria-hidden="true">
-          {NEIGHBOR_DEPARTMENTS.map((dept) => (
-            <path
-              key={dept.code}
-              d={dept.path}
-              fill="#CDE2CC"
-              stroke="#8EB099"
-              strokeOpacity="0.45"
-              strokeWidth={0.9 / zoom}
-              strokeLinejoin="round"
-            />
-          ))}
-        </g>
-
-        {/* 3. EXACT single outer contour derived from COMMUNES_44 union (0.00px edge mismatch!) */}
+        {/* 2. Neighboring departments */}
         <g pointerEvents="none" aria-hidden="true">
-          {COMMUNES_44.map((c) => (
+          {NEIGHBOR_DEPARTMENTS.map((dep, idx) => (
             <path
-              key={`outer-${c.code}`}
-              d={c.path}
-              fill="#2C5E3B"
-              stroke="#2C5E3B"
-              strokeWidth={4.2 / zoom}
-              strokeLinejoin="round"
+              key={idx}
+              d={dep.path}
+              fill="#EDF4EF"
+              stroke="#C5D8CB"
+              strokeWidth={0.9 / zoom}
             />
           ))}
         </g>
 
-        {/* 4. All 207 Official Communes — single crisp hairline, zero overlapping edges */}
+        {/* 3. 207 Official Loire-Atlantique Communes (Choropleth + Multi-Commune Highlights) */}
         <g>
           {COMMUNES_44.map((commune) => {
-            const isArticleCommune = activeArticleCommuneCode === commune.code;
+            const count = communeCounts.get(commune.code) ?? 0;
+            const isSelected = selectedCommuneCode === commune.code;
             const isHovered = hoveredCommune?.code === commune.code;
-            const isInSelectedDel = !selectedDelegation || commune.delegationId === selectedDelegation;
+            const isInHoveredArticle = hoveredArticleCodes.has(commune.code);
+            const isPrimaryHovered = hoveredArticle?.primaryCommuneCode === commune.code;
+            const isDimmedDelegation =
+              selectedDelegation !== null && commune.delegationId !== selectedDelegation;
 
-            let fill = '#F2F7F3';
-            if (isArticleCommune) fill = '#C2DEC8';
-            else if (isHovered) fill = '#DCECE0';
-            else if (selectedDelegation && isInSelectedDel) fill = '#E5F0E7';
-            else if (selectedDelegation && !isInSelectedDel) fill = '#EFF4F0';
+            let fill = getDensityFill(count);
+            let stroke = '#B9CFBF';
+            let strokeWidth = 0.55 / zoom;
+
+            if (isDimmedDelegation && !isInHoveredArticle && !isSelected) {
+              fill = '#EEF3EF';
+            }
+            if (isHovered) {
+              fill = count > 0 ? '#2C7A4B' : '#E3ECE6';
+              stroke = '#14261C';
+              strokeWidth = 1.4 / zoom;
+            }
+            if (isSelected) {
+              fill = '#1F5A38';
+              stroke = '#FFFFFF';
+              strokeWidth = 1.8 / zoom;
+            }
+            if (isInHoveredArticle) {
+              fill = isPrimaryHovered ? '#1F5A38' : '#D97706';
+              stroke = '#FFFFFF';
+              strokeWidth = 1.7 / zoom;
+            }
 
             return (
               <path
                 key={commune.code}
                 d={commune.path}
                 fill={fill}
-                stroke={isArticleCommune || isHovered ? '#1F5A38' : '#8AA794'}
-                strokeOpacity={isArticleCommune || isHovered ? 0.95 : zoom >= 1.45 ? 0.55 : 0.34}
-                strokeWidth={(isArticleCommune || isHovered ? 1.25 : 0.6) / zoom}
+                fillOpacity={isDimmedDelegation && !isInHoveredArticle && !isSelected ? 0.55 : 0.96}
+                stroke={stroke}
+                strokeWidth={strokeWidth}
                 strokeLinejoin="round"
-                className="cursor-pointer"
+                className="cursor-pointer transition-colors duration-150"
                 onMouseEnter={() => setHoveredCommune(commune)}
                 onMouseLeave={() =>
                   setHoveredCommune((prev) => (prev?.code === commune.code ? null : prev))
                 }
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (dragRef.current.moved) return;
-                  const matchingArt = articles.find((a) => a.communeCode === commune.code);
-                  if (matchingArt) {
-                    onOpenArticle(matchingArt);
-                  } else {
-                    onSelectDelegation(
-                      selectedDelegation === commune.delegationId ? null : commune.delegationId
-                    );
-                  }
+                  handleCommuneClick(commune);
                 }}
               />
             );
           })}
         </g>
 
-        {/* 5. Hydrography (Brière marshes, Lac de Grand-Lieu, Loire estuary & rivers) */}
+        {/* 4. Hydrography */}
         <g pointerEvents="none" aria-hidden="true">
           <path
             d={WATER_FEATURES.briere}
             fill="#DCECE2"
             stroke="#7B9A85"
             strokeWidth={0.75 / zoom}
-            strokeOpacity="0.65"
+            strokeOpacity="0.6"
           />
-          <path d={WATER_FEATURES.briere} fill="url(#marsh-pattern)" opacity="0.85" />
-
+          <path d={WATER_FEATURES.briere} fill="url(#marsh-pattern)" opacity="0.7" />
           <path
             d={WATER_FEATURES.grandLieu}
             fill="#DCECE2"
             stroke="#7B9A85"
             strokeWidth={0.8 / zoom}
-            strokeOpacity="0.85"
+            strokeOpacity="0.8"
           />
-
           {RIVERS.map((river) => (
             <path
               key={river.id}
               d={river.path}
               fill="none"
               stroke={river.major ? '#B6D5C4' : '#9DC1AC'}
-              strokeWidth={(river.major ? 3.8 : 1.25) / zoom}
+              strokeWidth={(river.major ? 3.5 : 1.15) / zoom}
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity={river.major ? 0.95 : 0.65}
+              opacity={river.major ? 0.92 : 0.6}
             />
           ))}
-          {RIVERS.filter((r) => r.major).map((river) => (
-            <path
-              key={`${river.id}-inner`}
-              d={river.path}
-              fill="none"
-              stroke="#DCECE2"
-              strokeWidth={1.9 / zoom}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ))}
-
           <path
             d={WATER_FEATURES.loireEstuary}
             fill="#DCECE2"
@@ -522,38 +465,148 @@ export const LoireAtlantiqueMap: React.FC<LoireAtlantiqueMapProps> = ({
           />
         </g>
 
-        {/* 6. Progressive City Dots & Names */}
+        {/* 5. Multi-Commune Connecting Arcs (on hovered multi-commune article!) */}
+        {multiArcs.length > 0 && (
+          <g pointerEvents="none">
+            {multiArcs.map((arc) => (
+              <g key={arc.code}>
+                <path
+                  d={arc.d}
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth={3.2 * invScale}
+                  strokeOpacity="0.85"
+                  strokeLinecap="round"
+                />
+                <path
+                  d={arc.d}
+                  fill="none"
+                  stroke="#D97706"
+                  strokeWidth={1.7 * invScale}
+                  strokeDasharray={`${4 * invScale} ${3 * invScale}`}
+                  strokeLinecap="round"
+                />
+                <circle
+                  cx={arc.tx}
+                  cy={arc.ty}
+                  r={4.2 * invScale}
+                  fill="#D97706"
+                  stroke="#FFFFFF"
+                  strokeWidth={1.5 * invScale}
+                />
+              </g>
+            ))}
+          </g>
+        )}
+
+        {/* 6. Clustered Commune Count Badges */}
+        <g>
+          {visibleBadges.map(({ commune, count, isHighlight }) => {
+            const isPrimary = hoveredArticle?.primaryCommuneCode === commune.code;
+            const isSecondary =
+              hoveredArticleCodes.has(commune.code) && !isPrimary;
+            const r =
+              count >= 100
+                ? 14
+                : count >= 30
+                ? 12
+                : count >= 10
+                ? 10.5
+                : count >= 3
+                ? 9
+                : 7.5;
+
+            const fill = isPrimary
+              ? '#14261C'
+              : isSecondary
+              ? '#D97706'
+              : selectedCommuneCode === commune.code
+              ? '#14261C'
+              : count >= 20
+              ? '#1F5A38'
+              : '#FFFFFF';
+            const textColor =
+              fill === '#FFFFFF' ? '#14261C' : '#FFFFFF';
+            const strokeColor =
+              fill === '#FFFFFF' ? '#1F5A38' : '#FFFFFF';
+
+            return (
+              <g
+                key={`badge-${commune.code}`}
+                transform={`translate(${commune.cx}, ${commune.cy}) scale(${invScale})`}
+                role="button"
+                tabIndex={0}
+                aria-label={`${commune.name} : ${count} article${count > 1 ? 's' : ''}`}
+                className="cursor-pointer outline-none"
+                onPointerDown={(e) => e.stopPropagation()}
+                onMouseEnter={() => setHoveredCommune(commune)}
+                onMouseLeave={() =>
+                  setHoveredCommune((prev) => (prev?.code === commune.code ? null : prev))
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCommuneClick(commune);
+                }}
+              >
+                {isHighlight && (
+                  <circle
+                    r={r + 4.5}
+                    fill={isSecondary ? '#D97706' : '#1F5A38'}
+                    fillOpacity="0.22"
+                  />
+                )}
+                <circle
+                  r={r}
+                  fill={fill}
+                  stroke={strokeColor}
+                  strokeWidth={isHighlight ? 2 : 1.4}
+                  filter="url(#badge-shadow)"
+                />
+                {count > 0 && (
+                  <text
+                    y={3.2}
+                    textAnchor="middle"
+                    fill={textColor}
+                    fontSize={count >= 100 ? 8.5 : 9}
+                    fontWeight={700}
+                    className="pointer-events-none select-none"
+                  >
+                    {count}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
+
+        {/* 7. Progressive City Labels */}
         <g pointerEvents="none" aria-hidden="true">
           {visibleCityLabels.map((c) => {
+            const count = communeCounts.get(c.code) ?? 0;
             const isMajor = c.population >= 25000 || c.code === '44036' || c.code === '44003';
             const isHighlighted =
-              hoveredCommune?.code === c.code || activeArticleCommuneCode === c.code;
-            const fontSize = (isMajor ? 10.5 : zoom >= 2.1 ? 9.5 : 9) * invScale;
-            const dotR = (isMajor ? 2.3 : 1.6) * invScale;
+              hoveredCommune?.code === c.code ||
+              selectedCommuneCode === c.code ||
+              hoveredArticleCodes.has(c.code);
+            const yOffset = (count > 0 ? -14.5 : -5) * invScale;
+            const fontSize = (isHighlighted ? 10.5 : isMajor ? 10 : 8.8) * invScale;
             return (
-              <g key={`city-${c.code}`} transform={`translate(${c.cx}, ${c.cy})`}>
-                <circle
-                  r={dotR}
-                  fill={isHighlighted ? '#1F5A38' : '#4B6355'}
-                  fillOpacity={isHighlighted ? 0.95 : 0.55}
-                  stroke="#F2F7F3"
-                  strokeWidth={0.9 * invScale}
-                />
-                <text
-                  y={-4.5 * invScale}
-                  textAnchor="middle"
-                  fill={isHighlighted ? '#14261C' : '#334C3D'}
-                  fillOpacity={isHighlighted ? 1 : isMajor ? 0.86 : 0.72}
-                  fontSize={fontSize}
-                  fontWeight={isHighlighted || isMajor ? 600 : 500}
-                  paintOrder="stroke"
-                  stroke="#F2F7F3"
-                  strokeWidth={2.6 * invScale}
-                  strokeLinejoin="round"
-                >
-                  {c.name}
-                </text>
-              </g>
+              <text
+                key={`lbl-${c.code}`}
+                x={c.cx}
+                y={c.cy + yOffset}
+                textAnchor="middle"
+                fill={isHighlighted ? '#14261C' : '#263D2F'}
+                fillOpacity={isHighlighted ? 1 : isMajor ? 0.9 : 0.78}
+                fontSize={fontSize}
+                fontWeight={isHighlighted || isMajor ? 700 : 500}
+                paintOrder="stroke"
+                stroke="#F2F7F3"
+                strokeWidth={2.8 * invScale}
+                strokeLinejoin="round"
+              >
+                {c.name}
+              </text>
             );
           })}
 
@@ -570,121 +623,82 @@ export const LoireAtlantiqueMap: React.FC<LoireAtlantiqueMapProps> = ({
             Océan Atlantique
           </text>
         </g>
-
-        {/* 7. ZERO-LAG CLICKABLE SVG ICON MARKERS (1 click opens the article directly!) */}
-        <g>
-          {markers
-            .slice()
-            .sort((a, b) => {
-              const score = (id: string, flagship: boolean) =>
-                id === hoveredArticleId ? 2 : flagship ? 1 : 0;
-              return (
-                score(a.article.id, a.article.isFlagship) -
-                score(b.article.id, b.article.isFlagship)
-              );
-            })
-            .map(({ article, sx, sy }) => {
-              const isHovered = hoveredArticleId === article.id;
-              const radius = isHovered ? 16 : article.isFlagship ? 14 : 12.5;
-
-              return (
-                <g
-                  key={article.id}
-                  data-map-pin={article.id}
-                  data-article-commune={article.commune}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Lire : ${article.title} (${article.commune})`}
-                  transform={`translate(${sx}, ${sy}) scale(${invScale})`}
-                  className="cursor-pointer outline-none"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onMouseEnter={() => onHoverArticle(article.id)}
-                  onMouseLeave={() => onHoverArticle(null)}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenArticle(article);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onOpenArticle(article);
-                    }
-                  }}
-                >
-                  {isHovered && <circle r={radius + 5} fill="#1F5A38" fillOpacity="0.18" />}
-
-                  <circle
-                    r={radius}
-                    fill={isHovered ? '#1F5A38' : '#FFFFFF'}
-                    stroke={isHovered ? '#FFFFFF' : article.isFlagship ? '#1F5A38' : '#2C5E3B'}
-                    strokeWidth={isHovered ? 2.4 : article.isFlagship ? 2.2 : 1.5}
-                    filter="url(#pin-shadow)"
-                  />
-
-                  <g
-                    color={isHovered ? '#FFFFFF' : '#1F5A38'}
-                    stroke={isHovered ? '#FFFFFF' : '#1F5A38'}
-                    transform={isHovered ? 'scale(1.06)' : 'scale(0.92)'}
-                  >
-                    {renderMarkerGlyph(article.markerIcon)}
-                  </g>
-                </g>
-              );
-            })}
-        </g>
       </svg>
 
-      {/* Instant Hover Tooltip */}
-      {hoveredMarker && hoverTooltipPos && !isDragging && (
-        <div
-          className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-[calc(100%+20px)] whitespace-nowrap rounded-[8px] border border-[#DDE7DF] bg-[#14261C]/95 px-2.5 py-1 text-[11.5px] text-white shadow-md"
-          style={{
-            left: `${hoverTooltipPos.x}px`,
-            top: `${hoverTooltipPos.y}px`,
-          }}
-        >
-          <span className="font-semibold">{hoveredMarker.article.commune}</span>
-          <span className="mx-1.5 opacity-55">·</span>
-          <span className="opacity-92">
-            {hoveredMarker.article.title.length > 38
-              ? `${hoveredMarker.article.title.slice(0, 38)}…`
-              : hoveredMarker.article.title}
-          </span>
-        </div>
-      )}
+      {/* Top-Left HUD: Hovered Commune / Selected Commune / Multi-Commune Preview */}
+      <div
+        data-map-hud="true"
+        className="pointer-events-auto absolute left-3 top-3 z-20 flex max-w-[calc(100%-70px)] flex-wrap items-center gap-1.5"
+      >
+        {hoveredArticle && hoveredArticle.isMultiCommune ? (
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F59E0B]/45 bg-[#FFFBEB]/96 px-3 py-1 text-[11.5px] text-[#78350F] shadow-[0_3px_12px_rgba(20,38,28,0.12)] backdrop-blur-xs">
+            <Layers className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+            <span className="font-semibold">
+              Multi-communes ({hoveredArticle.communes.length}) :
+            </span>
+            <span className="max-w-[320px] truncate">
+              {hoveredArticle.communes.slice(0, 4).join(' · ')}
+              {hoveredArticle.communes.length > 4
+                ? ` + ${hoveredArticle.communes.length - 4}`
+                : ''}
+            </span>
+          </div>
+        ) : hoveredCommune ? (
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE7DF] bg-white/96 px-3 py-1 text-[11.5px] text-[#14261C] shadow-[0_2px_10px_rgba(20,38,28,0.1)] backdrop-blur-xs">
+            <MapPin className="h-3 w-3 shrink-0 text-[#1F5A38]" />
+            <span className="font-semibold">{hoveredCommune.name}</span>
+            <span className="font-mono-pond text-[10.5px] text-[#4B6355]">
+              {hoveredCommune.postalCode}
+            </span>
+            <span className="text-[#B9CFBF]">·</span>
+            {(() => {
+              const cnt = communeCounts.get(hoveredCommune.code) ?? 0;
+              const multi = multiMentionCounts.get(hoveredCommune.code) ?? 0;
+              return cnt === 0 ? (
+                <span className="text-[11px] font-medium text-[#7B8C82]">
+                  0 article (zone blanche)
+                </span>
+              ) : (
+                <span className="text-[11px] font-semibold text-[#1F5A38]">
+                  {cnt} article{cnt > 1 ? 's' : ''}
+                  {multi > 0 ? ` (dont ${multi} multi)` : ''}
+                </span>
+              );
+            })()}
+          </div>
+        ) : selectedCommuneObj ? (
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#1F5A38]/30 bg-[#1F5A38] px-3 py-1 text-[11.5px] font-semibold text-white shadow-[0_3px_12px_rgba(20,38,28,0.18)]">
+            <MapPin className="h-3 w-3 shrink-0" />
+            <span>{selectedCommuneObj.name}</span>
+            <span className="opacity-80">
+              ({communeCounts.get(selectedCommuneObj.code) ?? 0})
+            </span>
+            <button
+              type="button"
+              onClick={() => onSelectCommune(null)}
+              aria-label="Retirer le filtre commune"
+              className="ml-0.5 rounded-full p-0.5 hover:bg-white/20"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        ) : activeDelegationObj ? (
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#1F5A38]/25 bg-white/95 px-3 py-1 text-[11.5px] font-semibold text-[#1F5A38] shadow-[0_2px_10px_rgba(20,38,28,0.1)] backdrop-blur-xs">
+            <span className="h-2 w-2 rounded-full bg-[#1F5A38]" />
+            <span>{activeDelegationObj.name}</span>
+            <button
+              type="button"
+              onClick={() => onSelectDelegation(null)}
+              aria-label="Afficher toute la Loire-Atlantique"
+              className="ml-0.5 rounded-full p-0.5 text-[#4B6355] hover:bg-[#E8F3EB] hover:text-[#1F5A38]"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        ) : null}
+      </div>
 
-      {/* Minimal Top-Left Commune / Active Filter Readout (hidden when idle) */}
-      {(hoveredCommune || activeDelegationObj) && (
-        <div
-          data-map-hud="true"
-          className="pointer-events-auto absolute left-3 top-3 z-20 flex max-w-[calc(100%-70px)] items-center gap-1.5"
-        >
-          {hoveredCommune ? (
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE7DF] bg-white/96 px-3 py-1 text-[11.5px] text-[#14261C] shadow-[0_2px_10px_rgba(20,38,28,0.1)] backdrop-blur-xs">
-              <MapPin className="h-3 w-3 shrink-0 text-[#1F5A38]" />
-              <span className="font-semibold">{hoveredCommune.name}</span>
-              <span className="font-mono-pond text-[10.5px] text-[#4B6355]">
-                {hoveredCommune.postalCode}
-              </span>
-            </div>
-          ) : activeDelegationObj ? (
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#1F5A38]/25 bg-white/95 px-3 py-1 text-[11.5px] font-semibold text-[#1F5A38] shadow-[0_2px_10px_rgba(20,38,28,0.1)] backdrop-blur-xs">
-              <span className="h-2 w-2 rounded-full bg-[#1F5A38]" />
-              <span>{activeDelegationObj.name}</span>
-              <button
-                type="button"
-                onClick={() => onSelectDelegation(null)}
-                aria-label="Afficher toute la Loire-Atlantique"
-                className="ml-0.5 rounded-full p-0.5 text-[#4B6355] hover:bg-[#E8F3EB] hover:text-[#1F5A38]"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </div>
-          ) : null}
-        </div>
-      )}
-
-      {/* Simple Top-Right Zoom Controls */}
+      {/* Top-Right Zoom Controls */}
       <div
         data-map-hud="true"
         className="pointer-events-auto absolute right-3 top-3 z-20 flex flex-col overflow-hidden rounded-[10px] border border-[#DDE7DF] bg-white/95 shadow-[0_4px_14px_rgba(20,38,28,0.12)] backdrop-blur-xs"
@@ -727,7 +741,7 @@ export const LoireAtlantiqueMap: React.FC<LoireAtlantiqueMapProps> = ({
       {/* Bottom-Left Scale Bar */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-3.5 left-3.5 z-10 rounded-[7px] bg-[#DCECE2]/85 px-2 py-1 backdrop-blur-[2px]"
+        className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-[7px] bg-[#DCECE2]/88 px-2 py-1 backdrop-blur-[2px]"
       >
         <div
           className="mb-0.5 flex items-center justify-between text-[9.5px] font-semibold tracking-tight text-[#14261C]"
@@ -745,6 +759,25 @@ export const LoireAtlantiqueMap: React.FC<LoireAtlantiqueMapProps> = ({
           <div className="w-1/4 bg-white" />
           <div className="w-1/4 bg-[#14261C]" />
           <div className="w-1/4 bg-white" />
+        </div>
+      </div>
+
+      {/* Bottom-Right Compact Density & Coverage Legend */}
+      <div
+        aria-label="Légende de couverture communale"
+        className="pointer-events-none absolute bottom-3 right-3 z-10 flex items-center gap-2 rounded-[9px] border border-[#DDE7DF] bg-white/92 px-2.5 py-1.5 text-[10.5px] text-[#334C3D] shadow-xs backdrop-blur-xs"
+      >
+        <span className="font-semibold text-[#14261C]">
+          {coveredCount}/207 communes
+        </span>
+        <span className="h-3 w-px bg-[#DDE7DF]" />
+        <div className="flex items-center gap-1" title="Densité d'articles par commune">
+          <span className="text-[9.5px] text-[#61786B]">0</span>
+          <span className="h-2.5 w-2.5 rounded-[3px] border border-[#C5D8CB] bg-[#F7FAF8]" />
+          <span className="h-2.5 w-2.5 rounded-[3px] bg-[#E1F1E6]" />
+          <span className="h-2.5 w-2.5 rounded-[3px] bg-[#89C59F]" />
+          <span className="h-2.5 w-2.5 rounded-[3px] bg-[#246C43]" />
+          <span className="text-[9.5px] text-[#61786B]">50+</span>
         </div>
       </div>
     </div>

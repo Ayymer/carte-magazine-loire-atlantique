@@ -1,53 +1,43 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   ArrowRight,
   BookOpen,
   Check,
-  CheckCircle2,
-  Compass,
+  Clock,
   ExternalLink,
+  FileText,
+  Globe,
   Headphones,
+  Layers,
   Link2,
   MapPin,
   MessageCircle,
   Pause,
   Play,
   RotateCcw,
-  Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
-import type { Article } from '../data/articles';
+import { getRubriqueStyle, type CorpusArticle } from '../data/corpus';
 
-export type ReaderTab = 'pratique' | 'recit' | 'audio';
-
-interface ParcoursState {
-  active: boolean;
-  index: number;
-  total: number;
-}
+export type ReaderTab = 'article' | 'audio';
 
 interface ArticleReaderModalProps {
-  article: Article;
-  initialTab?: ReaderTab;
+  article: CorpusArticle;
   onClose: () => void;
   onNextArticle: () => void;
-  onPrevArticle?: () => void;
+  onSelectCommune: (code: string) => void;
   nextArticleTitle?: string;
-  parcours?: ParcoursState | null;
 }
 
 export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   article,
-  initialTab = 'pratique',
   onClose,
   onNextArticle,
-  onPrevArticle,
+  onSelectCommune,
   nextArticleTitle,
-  parcours,
 }) => {
-  const [activeTab, setActiveTab] = useState<ReaderTab>(initialTab);
+  const [activeTab, setActiveTab] = useState<ReaderTab>('article');
   const [copied, setCopied] = useState(false);
 
   const [speechSupported] = useState(
@@ -61,7 +51,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
-  const fullNarrationText = `${article.title}. ${article.commune}, ${article.delegationLabel}. ${article.audioTranscript} ${article.storyParagraphs.join(' ')}`;
+  const fullNarrationText = `${article.title}. ${article.issueLabel}, ${article.publishedDate}. ${article.paragraphs.join(' ')}`;
 
   const stopSpeech = () => {
     if (progressTimerRef.current) {
@@ -78,10 +68,10 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
   useEffect(() => {
     stopSpeech();
-    setActiveTab(initialTab);
+    setActiveTab('article');
     setCopied(false);
     scrollRef.current?.scrollTo({ top: 0 });
-  }, [article.id, initialTab]);
+  }, [article.id]);
 
   useEffect(() => {
     closeBtnRef.current?.focus();
@@ -114,7 +104,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
     const frenchVoice = voices.find((v) => v.lang.toLowerCase().startsWith('fr'));
     if (frenchVoice) utterance.voice = frenchVoice;
 
-    const estimatedMs = Math.max(12000, (fullNarrationText.length / (14.5 * playbackRate)) * 1000);
+    const estimatedMs = Math.max(10000, (fullNarrationText.length / (14.5 * playbackRate)) * 1000);
     const startedAt = Date.now();
 
     utterance.onstart = () => {
@@ -148,7 +138,9 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
     progressTimerRef.current = window.setInterval(() => {
       if (!window.speechSynthesis.paused && window.speechSynthesis.speaking) {
         const elapsed = Date.now() - startedAt;
-        setProgress((prev) => Math.max(prev, Math.min(98, Math.round((elapsed / estimatedMs) * 100))));
+        setProgress((prev) =>
+          Math.max(prev, Math.min(98, Math.round((elapsed / estimatedMs) * 100)))
+        );
       }
     }, 350);
   };
@@ -188,10 +180,10 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   };
 
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(
-    `${article.title} (${article.commune}) — Loire-Atlantique, le magazine du Département : ${shareUrl}`
+    `${article.title} (${article.issueLabel} · ${article.primaryCommune}) — Loire-Atlantique, le magazine : ${shareUrl}`
   )}`;
 
-  const isLastParcoursStep = Boolean(parcours?.active && parcours.index >= parcours.total - 1);
+  const rubStyle = getRubriqueStyle(article.rubrique);
 
   return (
     <div
@@ -209,36 +201,22 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         className="animate-popover flex max-h-[94vh] w-full max-w-[780px] flex-col overflow-hidden rounded-t-3xl border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] text-[var(--ds-foreground-primary)] shadow-[0_28px_80px_rgba(0,0,0,0.34)] sm:max-h-[90vh] sm:rounded-3xl"
       >
-        {/* Optional Parcours 10 min Progress Header */}
-        {parcours?.active && (
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--ds-border-subtle)] bg-[var(--ds-accent-tint)] px-5 py-2.5 text-[12.5px]">
-            <div className="flex items-center gap-2 font-semibold text-[var(--ds-accent-foreground)]">
-              <Compass className="h-4 w-4 shrink-0" />
-              <span>Édition N° 195 · Parcours 10 min</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <div className="flex items-center gap-1" aria-hidden="true">
-                {Array.from({ length: parcours.total }).map((_, idx) => (
-                  <span
-                    key={idx}
-                    className={`h-1.5 rounded-full transition-all ${
-                      idx <= parcours.index ? 'w-5 bg-[var(--ds-accent)]' : 'w-2.5 bg-[var(--ds-border-strong)]'
-                    }`}
-                  />
-                ))}
-              </div>
-              <span className="font-semibold text-[var(--ds-foreground-primary)]">
-                {parcours.index + 1} / {parcours.total}
-              </span>
-            </div>
-          </div>
-        )}
-
         {/* Top Modal Controls */}
         <div className="flex items-center justify-between gap-3 border-b border-[var(--ds-border-subtle)] px-5 py-3 sm:px-7">
-          <div className="flex min-w-0 items-center gap-2 text-[12.5px]">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--ds-accent-foreground)]" />
-            <span className="truncate font-semibold text-[var(--ds-foreground-primary)]">{article.commune}</span>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-[12px]">
+            <span className="font-mono-pond font-semibold text-[var(--ds-foreground-primary)]">
+              {article.issueLabel}
+            </span>
+            <span className="text-[var(--ds-foreground-tertiary)]">·</span>
+            <span
+              className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+              style={{ backgroundColor: rubStyle.bg, color: rubStyle.text }}
+            >
+              {article.rubrique}
+            </span>
+            <span className="hidden text-[var(--ds-foreground-tertiary)] sm:inline">
+              {article.publishedDate}
+            </span>
           </div>
 
           <button
@@ -257,357 +235,267 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
         {/* Scrollable Editorial Content */}
         <div ref={scrollRef} className="pond-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
-          <div className="space-y-4">
-            <h2
-              id="reader-article-title"
-              className="font-editorial text-[26px] leading-[1.18] font-semibold tracking-[-0.015em] text-[var(--ds-foreground-primary)] sm:text-[32px]"
-            >
-              {article.title}
-            </h2>
-
-            <p className="text-[15px] leading-[1.55] font-medium text-[var(--ds-accent-foreground)]">
-              {article.localQuestion}
-            </p>
-
-            {/* Clean Editorial Photo */}
-            <div className="aspect-[16/9] w-full overflow-hidden rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-secondary)]">
-              <img
-                src={article.imageUrl}
-                alt={article.title}
-                className={`h-full w-full object-cover ${article.imagePosition ?? 'object-center'}`}
-              />
-            </div>
-          </div>
-
-          {/* 3 Reading Modes Tab Switcher */}
-          <div
-            role="tablist"
-            aria-label="Modes de lecture de l’article"
-            className="mt-6 grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] p-1.5"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'pratique'}
-              onClick={() => setActiveTab('pratique')}
-              className={`focus-ring flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-[12.5px] font-semibold transition-all sm:text-[13px] ${
-                activeTab === 'pratique'
-                  ? 'bg-[var(--ds-accent)] text-[var(--ds-accent-contrast)] shadow-xs'
-                  : 'text-[var(--ds-foreground-tertiary)] hover:bg-[var(--ds-background-primary)] hover:text-[var(--ds-foreground-primary)]'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">
-                Réponse pratique <span className="hidden opacity-80 sm:inline">(30 s)</span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'recit'}
-              onClick={() => setActiveTab('recit')}
-              className={`focus-ring flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-[12.5px] font-semibold transition-all sm:text-[13px] ${
-                activeTab === 'recit'
-                  ? 'bg-[var(--ds-accent)] text-[var(--ds-accent-contrast)] shadow-xs'
-                  : 'text-[var(--ds-foreground-tertiary)] hover:bg-[var(--ds-background-primary)] hover:text-[var(--ds-foreground-primary)]'
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">
-                Le récit <span className="hidden opacity-80 sm:inline">({article.readingMinutes} min)</span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'audio'}
-              onClick={() => setActiveTab('audio')}
-              className={`focus-ring flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-[12.5px] font-semibold transition-all sm:text-[13px] ${
-                activeTab === 'audio'
-                  ? 'bg-[var(--ds-accent)] text-[var(--ds-accent-contrast)] shadow-xs'
-                  : 'text-[var(--ds-foreground-tertiary)] hover:bg-[var(--ds-background-primary)] hover:text-[var(--ds-foreground-primary)]'
-              }`}
-            >
-              <Headphones className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">
-                Écouter <span className="hidden opacity-80 sm:inline">({article.audioDuration})</span>
-              </span>
-            </button>
-          </div>
-
-          {/* TAB 1: Réponse pratique */}
-          {activeTab === 'pratique' && (
-            <section role="tabpanel" aria-label="Réponse pratique" className="mt-6 space-y-5">
-              <div className="rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] p-5">
-                <h3 className="font-editorial text-[20px] font-semibold text-[var(--ds-foreground-primary)]">
-                  {article.practicalSummary.headline}
-                </h3>
-                <ul className="mt-4 space-y-3">
-                  {article.practicalSummary.points.map((point, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-3 text-[14.5px] leading-[1.6] text-[var(--ds-foreground-primary)]"
-                    >
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ds-accent-foreground)]" />
-                      <span>{point}</span>
-                    </li>
-                  ))}
-                </ul>
+          <div className="space-y-5">
+            {/* Title & Meta */}
+            <div>
+              <h2
+                id="reader-article-title"
+                className="font-editorial text-[24px] leading-[1.2] font-semibold text-[var(--ds-foreground-primary)] sm:text-[28px]"
+              >
+                {article.title}
+              </h2>
+              <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[12px] text-[var(--ds-foreground-tertiary)]">
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" />
+                  {article.readingMinutes} min de lecture
+                </span>
+                <span>·</span>
+                <span>{article.geoScopeLabel}</span>
+                {article.pageRef && (
+                  <>
+                    <span>·</span>
+                    <span>{article.pageRef}</span>
+                  </>
+                )}
               </div>
+            </div>
 
-              <div>
-                <h4 className="mb-2.5 text-[12px] font-semibold uppercase tracking-wider text-[var(--ds-foreground-tertiary)]">
-                  Contacts et services utiles
-                </h4>
-                <div className="space-y-2.5">
-                  {article.practicalSummary.contacts.map((contact, idx) => (
-                    <div
-                      key={idx}
-                      className="flex flex-col justify-between gap-2 rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] p-4 sm:flex-row sm:items-center"
-                    >
-                      <div>
-                        <p className="text-[14px] font-semibold text-[var(--ds-foreground-primary)]">
-                          {contact.label}
-                        </p>
-                        <p className="text-[13px] text-[var(--ds-foreground-tertiary)]">
-                          {contact.detail}
-                        </p>
-                      </div>
-                      {contact.url && (
-                        <a
-                          href={contact.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="focus-ring inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--ds-accent-foreground)] hover:bg-[var(--ds-accent-tint)] sm:self-center"
-                        >
-                          Consulter
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
-                    </div>
-                  ))}
+            {/* Communes & Multi-Commune Callout */}
+            {article.communes.length > 0 ? (
+              <div
+                className={`rounded-2xl border p-3.5 ${
+                  article.isMultiCommune
+                    ? 'border-[#F59E0B]/35 bg-[#FFFBEB]'
+                    : 'border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--ds-foreground-primary)]">
+                  {article.isMultiCommune ? (
+                    <>
+                      <Layers className="h-3.5 w-3.5 text-[#D97706]" />
+                      <span className="text-[#92400E]">
+                        Article multi-communes ({article.communes.length} communes citées) — cliquez une commune pour filtrer la carte
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <MapPin className="h-3.5 w-3.5 text-[var(--ds-accent)]" />
+                      <span>Commune concernée</span>
+                    </>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {article.communes.map((name, idx) => {
+                    const code = article.communeCodes[idx];
+                    const isPrimary = idx === 0 && article.isMultiCommune;
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => {
+                          stopSpeech();
+                          onSelectCommune(code);
+                          onClose();
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+                          isPrimary
+                            ? 'bg-[#1F5A38] text-white hover:bg-[#17462B]'
+                            : 'border border-[var(--ds-border-subtle)] bg-white text-[var(--ds-foreground-primary)] hover:border-[var(--ds-accent)] hover:text-[var(--ds-accent-foreground)]'
+                        }`}
+                      >
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        <span>{name}</span>
+                        {isPrimary && (
+                          <span className="ml-0.5 rounded bg-white/20 px-1 text-[9.5px]">
+                            ancre
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('recit')}
-                  className="focus-ring inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--ds-accent-foreground)] hover:underline"
-                >
-                  Lire le récit complet ({article.readingMinutes} min)
-                  <ArrowRight className="h-4 w-4" />
-                </button>
+            ) : (
+              <div className="flex items-center gap-2 rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-3.5 py-2.5 text-[12px] text-[var(--ds-foreground-secondary)]">
+                <Globe className="h-4 w-4 shrink-0 text-[var(--ds-accent)]" />
+                <span>
+                  Article à portée départementale ({article.delegationLabels.join(', ') || 'Tout le 44'}) — indexé dans la base en ligne sans épingle communale artificielle.
+                </span>
               </div>
-            </section>
-          )}
+            )}
 
-          {/* TAB 2: Le récit */}
-          {activeTab === 'recit' && (
-            <section role="tabpanel" aria-label="Le récit complet" className="mt-6 space-y-4">
-              <p className="text-[16px] leading-[1.65] font-medium text-[var(--ds-foreground-primary)]">
-                {article.excerpt}
-              </p>
+            {/* Visual banner (real photo for curated N°195, compact cover bar for archive issues) */}
+            {article.isCuratedPhoto && (
+              <div className="overflow-hidden rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-secondary)]">
+                <img
+                  src={article.imageUrl}
+                  alt={article.title}
+                  className={`max-h-[300px] w-full object-cover ${article.imagePosition ?? 'object-center'}`}
+                />
+              </div>
+            )}
 
-              <div className="space-y-4 text-[15.5px] leading-[1.75] text-[var(--ds-foreground-secondary)]">
-                {article.storyParagraphs.map((para, idx) => (
-                  <p key={idx}>{para}</p>
+            {/* 2 Clean Tabs: Lire | Écouter */}
+            <div className="flex items-center gap-2 border-b border-[var(--ds-border-subtle)] pb-2.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('article')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
+                  activeTab === 'article'
+                    ? 'bg-[var(--ds-accent)] text-white'
+                    : 'bg-[var(--ds-surface-secondary)] text-[var(--ds-foreground-secondary)] hover:text-[var(--ds-foreground-primary)]'
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Lire · {article.readingMinutes} min</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('audio')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
+                  activeTab === 'audio'
+                    ? 'bg-[var(--ds-accent)] text-white'
+                    : 'bg-[var(--ds-surface-secondary)] text-[var(--ds-foreground-secondary)] hover:text-[var(--ds-foreground-primary)]'
+                }`}
+              >
+                <Headphones className="h-3.5 w-3.5" />
+                <span>Écouter (voix)</span>
+              </button>
+            </div>
+
+            {activeTab === 'article' ? (
+              <div className="space-y-3.5 text-[15px] leading-[1.7] text-[var(--ds-foreground-primary)]">
+                {article.paragraphs.map((p, idx) => (
+                  <p key={idx} className={idx === 0 ? 'font-medium text-[#14261C]' : ''}>
+                    {p}
+                  </p>
                 ))}
               </div>
-
-              {article.quote && (
-                <blockquote className="my-5 rounded-2xl border-l-4 border-[var(--ds-accent)] bg-[var(--ds-surface-primary)] px-5 py-4">
-                  <p className="font-editorial text-[19px] italic leading-[1.5] text-[var(--ds-foreground-primary)]">
-                    {article.quote.text}
-                  </p>
-                </blockquote>
-              )}
-            </section>
-          )}
-
-          {/* TAB 3: Écouter */}
-          {activeTab === 'audio' && (
-            <section role="tabpanel" aria-label="Version audio et transcription" className="mt-6 space-y-5">
-              <div className="rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={handleTogglePlay}
-                      disabled={!speechSupported}
-                      aria-label={isPlaying && !isPaused ? 'Mettre en pause' : 'Lancer la lecture audio'}
-                      className="focus-ring flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--ds-accent)] text-[var(--ds-accent-contrast)] shadow-sm transition-colors hover:bg-[var(--ds-accent-hover)] disabled:opacity-40"
-                    >
-                      {isPlaying && !isPaused ? (
-                        <Pause className="h-5 w-5" />
-                      ) : (
-                        <Play className="ml-0.5 h-5 w-5" />
-                      )}
-                    </button>
+            ) : (
+              <div className="space-y-4 rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ds-accent)] text-white">
+                      <Volume2 className="h-5 w-5" />
+                    </span>
                     <div>
-                      <p className="text-[14px] font-semibold text-[var(--ds-foreground-primary)]">
-                        Lecture vocale en français · {article.audioDuration}
-                      </p>
-                      <p className="text-[12.5px] text-[var(--ds-foreground-tertiary)]">
-                        {speechSupported
-                          ? isPlaying
-                            ? isPaused
-                              ? 'En pause — cliquez sur Lecture pour reprendre'
-                              : 'Lecture en cours via la synthèse vocale du navigateur'
-                            : 'Écoutez cet article sans quitter la page'
-                          : 'Synthèse vocale non prise en charge — transcription disponible ci-dessous'}
+                      <p className="text-[13.5px] font-semibold">Lecture audio de l’article</p>
+                      <p className="text-[11.5px] text-[var(--ds-foreground-tertiary)]">
+                        Synthèse vocale française (accessibilité DAISY)
                       </p>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleRate}
+                    className="rounded-full border border-[var(--ds-border-subtle)] bg-white px-2.5 py-1 text-[11.5px] font-semibold hover:bg-[var(--ds-surface-secondary)]"
+                  >
+                    {rate}×
+                  </button>
+                </div>
 
-                  <div className="flex items-center gap-1.5">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--ds-surface-secondary)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--ds-accent)] transition-all duration-300"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={!speechSupported}
+                    onClick={handleTogglePlay}
+                    className="inline-flex items-center gap-2 rounded-full bg-[var(--ds-accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--ds-accent-hover)] disabled:opacity-50"
+                  >
+                    {isPlaying && !isPaused ? (
+                      <>
+                        <Pause className="h-4 w-4" />
+                        <span>Pause</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-4 w-4" />
+                        <span>{isPaused ? 'Reprendre' : 'Écouter'}</span>
+                      </>
+                    )}
+                  </button>
+                  {isPlaying && (
                     <button
                       type="button"
-                      onClick={handleToggleRate}
-                      disabled={!speechSupported}
-                      className="focus-ring rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] px-2.5 py-1 text-[12px] font-semibold text-[var(--ds-foreground-primary)] disabled:opacity-40"
+                      onClick={stopSpeech}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-white px-3 py-2 text-[12.5px] font-medium hover:bg-[var(--ds-surface-secondary)]"
                     >
-                      {rate}×
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Réinitialiser</span>
                     </button>
-                    {(isPlaying || progress > 0) && (
-                      <button
-                        type="button"
-                        onClick={stopSpeech}
-                        aria-label="Réinitialiser la lecture audio"
-                        className="focus-ring flex h-8 w-8 items-center justify-center rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] text-[var(--ds-foreground-tertiary)] hover:text-[var(--ds-foreground-primary)]"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="mt-4">
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--ds-border-subtle)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--ds-accent)] transition-all duration-300"
-                      style={{ width: `${progress}%` }}
-                    />
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between text-[11.5px] text-[var(--ds-foreground-tertiary)]">
-                    <span className="inline-flex items-center gap-1">
-                      <Volume2 className="h-3.5 w-3.5 text-[var(--ds-accent-foreground)]" />
-                      Audio accessible
-                    </span>
-                    <span>{progress}%</span>
-                  </div>
+                  )}
                 </div>
               </div>
+            )}
 
-              <div className="rounded-2xl border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] p-5">
-                <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-[var(--ds-foreground-tertiary)]">
-                  Résumé écouté & transcription accessible
-                </h3>
-                <p className="text-[14.5px] leading-[1.7] text-[var(--ds-foreground-secondary)]">
-                  {article.audioTranscript}
-                </p>
-              </div>
-            </section>
-          )}
-
-          {/* Share Bar */}
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-border-subtle)] pt-5">
-            <span className="text-[12.5px] font-medium text-[var(--ds-foreground-tertiary)]">
-              Partager cet article ({article.commune})
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Official Source Links (PDF + Calaméo) */}
+            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--ds-border-subtle)] pt-4">
+              {article.pdfUrl && (
+                <a
+                  href={article.pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-3 py-1.5 text-[12px] font-medium text-[var(--ds-foreground-primary)] hover:border-[var(--ds-accent)] hover:text-[var(--ds-accent-foreground)]"
+                >
+                  <FileText className="h-3.5 w-3.5 text-[var(--ds-accent)]" />
+                  <span>PDF officiel ({article.issueLabel})</span>
+                  <ExternalLink className="h-3 w-3 opacity-60" />
+                </a>
+              )}
+              {article.calameoUrl && (
+                <a
+                  href={article.calameoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-3 py-1.5 text-[12px] font-medium text-[var(--ds-foreground-primary)] hover:border-[var(--ds-accent)] hover:text-[var(--ds-accent-foreground)]"
+                >
+                  <span>Feuilleter sur Calaméo</span>
+                  <ExternalLink className="h-3 w-3 opacity-60" />
+                </a>
+              )}
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--ds-foreground-primary)] hover:bg-[var(--ds-surface-secondary)]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-3 py-1.5 text-[12px] font-medium hover:bg-[var(--ds-surface-secondary)]"
               >
-                {copied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[var(--ds-accent-foreground)]" />
-                    <span className="text-[var(--ds-accent-foreground)]">Lien copié</span>
-                  </>
-                ) : (
-                  <>
-                    <Link2 className="h-3.5 w-3.5 text-[var(--ds-accent-foreground)]" />
-                    <span>Copier le lien direct</span>
-                  </>
-                )}
+                {copied ? <Check className="h-3.5 w-3.5 text-[#1F5A38]" /> : <Link2 className="h-3.5 w-3.5" />}
+                <span>{copied ? 'Lien copié' : 'Copier le lien'}</span>
               </button>
-
               <a
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--ds-foreground-primary)] hover:bg-[var(--ds-accent-tint)] hover:text-[var(--ds-accent-foreground)]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-3 py-1.5 text-[12px] font-medium hover:bg-[var(--ds-surface-secondary)]"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-[var(--ds-accent-foreground)]" />
-                <span>WhatsApp</span>
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span>Partager</span>
               </a>
             </div>
           </div>
         </div>
 
-        {/* Sticky Modal Footer Navigation */}
-        <div className="flex items-center justify-between gap-3 border-t border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-5 py-3.5 sm:px-7">
-          {parcours?.active && onPrevArticle && parcours.index > 0 ? (
+        {/* Footer Next Article Navigation */}
+        {nextArticleTitle && (
+          <div className="flex items-center justify-between gap-3 border-t border-[var(--ds-border-subtle)] bg-[var(--ds-surface-primary)] px-5 py-3 sm:px-7">
+            <span className="truncate text-[12px] text-[var(--ds-foreground-tertiary)]">
+              Suivant : <strong className="font-medium text-[var(--ds-foreground-primary)]">{nextArticleTitle}</strong>
+            </span>
             <button
               type="button"
-              onClick={() => {
-                stopSpeech();
-                onPrevArticle();
-              }}
-              className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-background-primary)] px-3.5 py-2 text-[13px] font-semibold text-[var(--ds-foreground-primary)] hover:bg-[var(--ds-surface-secondary)]"
+              onClick={onNextArticle}
+              className="focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--ds-accent)] px-3.5 py-1.5 text-[12px] font-semibold text-white hover:bg-[var(--ds-accent-hover)]"
             >
-              <ArrowLeft className="h-4 w-4" />
-              Précédent
+              <span>Article suivant</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                stopSpeech();
-                onClose();
-              }}
-              className="focus-ring text-[13px] font-medium text-[var(--ds-foreground-tertiary)] hover:text-[var(--ds-foreground-primary)]"
-            >
-              Retour à la carte
-            </button>
-          )}
-
-          {isLastParcoursStep ? (
-            <button
-              type="button"
-              onClick={() => {
-                stopSpeech();
-                onClose();
-              }}
-              className="focus-ring inline-flex items-center gap-2 rounded-full bg-[var(--ds-accent)] px-4 py-2 text-[13px] font-semibold text-[var(--ds-accent-contrast)] hover:bg-[var(--ds-accent-hover)]"
-            >
-              <Check className="h-4 w-4" />
-              Parcours 10 min terminé · Explorer la carte
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                stopSpeech();
-                onNextArticle();
-              }}
-              className="focus-ring inline-flex max-w-[68%] items-center gap-2 rounded-full bg-[var(--ds-accent)] px-4 py-2 text-[13px] font-semibold text-[var(--ds-accent-contrast)] hover:bg-[var(--ds-accent-hover)]"
-            >
-              <span className="truncate">
-                {parcours?.active
-                  ? `Récit suivant (${parcours.index + 2}/${parcours.total})`
-                  : nextArticleTitle
-                    ? `Suivant : ${nextArticleTitle}`
-                    : 'Article suivant'}
-              </span>
-              <ArrowRight className="h-4 w-4 shrink-0" />
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
