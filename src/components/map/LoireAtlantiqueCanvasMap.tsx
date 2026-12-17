@@ -16,7 +16,7 @@ import {
 
 export interface LoireAtlantiqueCanvasMapHandle {
   flyToCommune: (code: string, offsetForDrawer?: boolean) => void;
-  flyToCommunes: (codes: string[]) => void;
+  flyToCommunes: (codes: string[], offsetForDrawer?: boolean) => void;
   resetView: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
@@ -75,8 +75,8 @@ export const LoireAtlantiqueCanvasMap = forwardRef<
       flyToCommune: (code: string, offsetForDrawer = true) => {
         engineRef.current?.flyToCommune(code, offsetForDrawer);
       },
-      flyToCommunes: (codes: string[]) => {
-        engineRef.current?.flyToCommunes(codes);
+      flyToCommunes: (codes: string[], offsetForDrawer = true) => {
+        engineRef.current?.flyToCommunes(codes, offsetForDrawer);
       },
       resetView: () => {
         engineRef.current?.resetView();

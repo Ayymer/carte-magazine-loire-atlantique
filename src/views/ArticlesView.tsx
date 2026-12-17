@@ -24,6 +24,7 @@ import { Separator } from '@/components/lime/ui/separator';
 import { DELEGATIONS, type DelegationId } from '@/data/loireAtlantiqueGeo';
 import {
   formatNumberFr,
+  getArticleSearchText,
   normalizeText,
   type ArchiveScopeFilter,
   type CorpusArticle,
@@ -130,9 +131,7 @@ export function ArticlesView({
       if (rubrique && a.rubrique !== rubrique) return false;
 
       if (tokens.length > 0) {
-        const hay = normalizeText(
-          `${a.title} ${a.rubrique} ${a.communes.join(' ')} ${a.primaryCommune} ${a.issueLabel} ${a.excerpt}`
-        );
+        const hay = getArticleSearchText(a);
         if (!tokens.every((t) => hay.includes(t))) return false;
       }
       return true;

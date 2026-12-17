@@ -3,10 +3,13 @@ import {
   Add,
   ArrowRight,
   CenterCircle,
+  ChevronDown,
+  ChevronUp,
   Close,
   Earth,
   Information,
   Layers,
+  Link as LinkIconGlyph,
   List as ListIconGlyph,
   Location,
   Subtract,
@@ -42,12 +45,14 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  useSheetSide,
 } from '@/components/lime/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/lime/ui/tooltip';
 import {
   LoireAtlantiqueCanvasMap,
   type LoireAtlantiqueCanvasMapHandle,
 } from '@/components/map/LoireAtlantiqueCanvasMap';
+import { MapScaleBar, type MapScaleBarHandle } from '@/components/map/MapScaleBar';
 import type { LinkedArcSpec } from '@/components/map/mapEngine';
 import { DELEGATIONS } from '@/data/loireAtlantiqueGeo';
 import {
@@ -64,6 +69,11 @@ import { cn } from '@/lib/lime/utils';
 type DirectorySort = 'articles' | 'alpha' | 'uncovered' | 'delegation';
 type DrawerMode = 'commune' | 'directory';
 
+interface FilteredCommuneRow {
+  stat: CommuneStats;
+  activeCount: number;
+}
+
 export interface MapHomeViewProps {
   corpus: CorpusArticle[];
   communeStats: CommuneStats[];
@@ -72,6 +82,18 @@ export interface MapHomeViewProps {
   initialIssueNumber: number | null;
   hasActivePlayer: boolean;
   onNavigate: (hash: string) => void;
+}
+
+function syncMapHash(communeCode: string | null, issueNumber: number | null): void {
+  if (typeof window === 'undefined') return;
+  const params = new URLSearchParams();
+  if (communeCode) params.set('commune', communeCode);
+  if (issueNumber !== null) params.set('issue', String(issueNumber));
+  const query = params.toString();
+  const nextHash = query ? `#/?${query}` : '#/';
+  if (window.location.hash !== nextHash) {
+    window.history.replaceState(null, '', nextHash);
+  }
 }
 
 export function MapHomeView({
@@ -84,13 +106,17 @@ export function MapHomeView({
   onNavigate,
 }: MapHomeViewProps) {
   const mapRef = useRef<LoireAtlantiqueCanvasMapHandle | null>(null);
+  const scaleBarRef = useRef<MapScaleBarHandle | null>(null);
+  const isMobileSheet = useSheetSide('auto') === 'bottom';
 
   const [scope, setScope] = useState<MapScopeFilter>('carte');
   const [issueFilter, setIssueFilter] = useState<number | null>(initialIssueNumber);
   const [selectedCommuneCode, setSelectedCommuneCode] = useState<string | null>(initialCommuneCode);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(Boolean(initialCommuneCode));
   const [drawerMode, setDrawerMode] = useState<DrawerMode>('commune');
+  const [sheetExpanded, setSheetExpanded] = useState<boolean>(false);
   const [hoveredArticleId, setHoveredArticleId] = useState<string | null>(null);
+  const [pinnedArticleId, setPinnedArticleId] = useState<string | null>(null);
   const [directorySort, setDirectorySort] = useState<DirectorySort>('articles');
   const [directoryQuery, setDirectoryQuery] = useState('');
   const [comboQuery, setComboQuery] = useState('');
@@ -103,14 +129,15 @@ export function MapHomeView({
   });
   const [showLegend, setShowLegend] = useState(false);
   const [emphasizeUncovered, setEmphasizeUncovered] = useState(false);
-  const [scaleInfo, setScaleInfo] = useState<{ km: number; px: number }>({ km: 20, px: 76 });
 
-  // Sync URL query params (?commune=44027 or ?issue=195) when arriving from another view
+  // Sync URL query params (?commune=44027 or ?issue=195) when arriving from another route
   useEffect(() => {
     if (initialCommuneCode && COMMUNE_BY_CODE.has(initialCommuneCode)) {
       setSelectedCommuneCode(initialCommuneCode);
+      setPinnedArticleId(null);
       setDrawerMode('commune');
       setDrawerOpen(true);
+      setSheetExpanded(false);
       const id = requestAnimationFrame(() => {
         mapRef.current?.flyToCommune(initialCommuneCode, true);
       });
@@ -123,7 +150,9 @@ export function MapHomeView({
     setIssueFilter(initialIssueNumber);
   }, [initialIssueNumber]);
 
-  // Total counts across the full 20-issue corpus (used to identify the 28 silent communes accurately)
+  const isScopeFiltered = scope !== 'carte' || issueFilter !== null;
+
+  // Total counts across the full 20-issue corpus (identifies the 28 silent communes accurately)
   const totalCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const s of communeStats) {
@@ -143,7 +172,7 @@ export function MapHomeView({
     });
   }, [corpus, issueFilter, scope]);
 
-  // Per-commune counts for the current filter
+  // Per-commune counts for the active filter
   const articleCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const a of mapArticles) {
@@ -154,19 +183,32 @@ export function MapHomeView({
     return map;
   }, [mapArticles]);
 
-  // Optional active highlight subset when filtering by issue, multi-communes, or #195
+  // Active highlight subset when filtering by issue, multi-communes, or #195
   const activeCommuneSet = useMemo(() => {
-    if (issueFilter === null && scope === 'carte') return null;
+    if (!isScopeFiltered) return null;
     const set = new Set<string>();
     for (const code of articleCounts.keys()) set.add(code);
     return set;
-  }, [articleCounts, issueFilter, scope]);
+  }, [articleCounts, isScopeFiltered]);
 
-  // Articles for the selected commune
+  // Filtered commune rows reflecting the active scope counts
+  const filteredCommuneRows = useMemo<FilteredCommuneRow[]>(() => {
+    return communeStats.map((stat) => ({
+      stat,
+      activeCount: articleCounts.get(stat.commune.code) ?? 0,
+    }));
+  }, [articleCounts, communeStats]);
+
+  // Selected commune stats & articles
   const selectedCommuneStat = useMemo(() => {
     if (!selectedCommuneCode) return null;
     return communeStats.find((s) => s.commune.code === selectedCommuneCode) ?? null;
   }, [communeStats, selectedCommuneCode]);
+
+  const selectedCommuneRow = useMemo(() => {
+    if (!selectedCommuneCode) return null;
+    return filteredCommuneRows.find((r) => r.stat.commune.code === selectedCommuneCode) ?? null;
+  }, [filteredCommuneRows, selectedCommuneCode]);
 
   const selectedCommuneArticles = useMemo(() => {
     if (!selectedCommuneCode) return [];
@@ -179,23 +221,30 @@ export function MapHomeView({
       });
   }, [mapArticles, selectedCommuneCode]);
 
-  // Multi-commune curved arcs: either from the hovered article or from the selected commune's co-mentioned communes
+  const pinnedArticle = useMemo(() => {
+    if (!pinnedArticleId) return null;
+    return corpus.find((a) => a.id === pinnedArticleId) ?? null;
+  }, [corpus, pinnedArticleId]);
+
+  // Multi-commune curved arcs: hovered article > pinned article > selected commune's multi-commune network
+  // Persists even when the sheet is collapsed so mobile users can inspect the full-screen map!
   const linkedArcs = useMemo<LinkedArcSpec | null>(() => {
-    if (hoveredArticleId) {
-      const hovered = corpus.find((a) => a.id === hoveredArticleId);
-      if (hovered && hovered.communeCodes.length > 1) {
+    const focusArticleId = hoveredArticleId ?? pinnedArticleId;
+    if (focusArticleId) {
+      const target = corpus.find((a) => a.id === focusArticleId);
+      if (target && target.communeCodes.length > 1) {
         const fromCode =
-          selectedCommuneCode && hovered.communeCodes.includes(selectedCommuneCode)
+          selectedCommuneCode && target.communeCodes.includes(selectedCommuneCode)
             ? selectedCommuneCode
-            : hovered.primaryCommuneCode;
+            : target.primaryCommuneCode;
         return {
           fromCode,
-          toCodes: hovered.communeCodes.filter((c) => c !== fromCode),
+          toCodes: target.communeCodes.filter((c) => c !== fromCode),
           emphasis: 'article',
         };
       }
     }
-    if (selectedCommuneCode && drawerOpen && drawerMode === 'commune') {
+    if (selectedCommuneCode) {
       const coMentioned = new Set<string>();
       for (const a of selectedCommuneArticles) {
         if (!a.isMultiCommune) continue;
@@ -212,77 +261,112 @@ export function MapHomeView({
       }
     }
     return null;
-  }, [corpus, drawerMode, drawerOpen, hoveredArticleId, selectedCommuneArticles, selectedCommuneCode]);
+  }, [corpus, hoveredArticleId, pinnedArticleId, selectedCommuneArticles, selectedCommuneCode]);
 
-  // Combobox commune search items
+  // Combobox commune search items (sorted & counted by active filtered scope)
   const comboItems = useMemo(() => {
     const q = normalizeText(comboQuery.trim());
-    const sorted = [...communeStats].sort((a, b) => b.articleCount - a.articleCount);
+    const base = isScopeFiltered
+      ? filteredCommuneRows.filter((r) => r.activeCount > 0 || q.length > 0)
+      : filteredCommuneRows;
+    const sorted = [...base].sort(
+      (a, b) =>
+        b.activeCount - a.activeCount ||
+        a.stat.commune.name.localeCompare(b.stat.commune.name, 'fr')
+    );
     if (!q) return sorted.slice(0, 40);
     return sorted
       .filter(
-        (s) =>
-          normalizeText(s.commune.name).includes(q) ||
-          s.commune.postalCode.startsWith(q) ||
-          normalizeText(s.delegationName).includes(q)
+        (r) =>
+          normalizeText(r.stat.commune.name).includes(q) ||
+          r.stat.commune.postalCode.startsWith(q) ||
+          normalizeText(r.stat.delegationName).includes(q)
       )
       .slice(0, 40);
-  }, [comboQuery, communeStats]);
+  }, [comboQuery, filteredCommuneRows, isScopeFiltered]);
 
-  // Sortable Par commune directory list
-  const directoryStats = useMemo(() => {
+  // Sortable Par commune directory list (always aligned with active scope counts)
+  const directoryRows = useMemo(() => {
     const q = normalizeText(directoryQuery.trim());
-    let list = communeStats.filter((s) => {
-      if (directorySort === 'uncovered' && s.articleCount > 0) return false;
+    let list = filteredCommuneRows.filter((r) => {
+      if (directorySort === 'uncovered') {
+        if (r.stat.articleCount > 0) return false;
+      } else if (isScopeFiltered && r.activeCount === 0) {
+        return false;
+      }
       if (!q) return true;
       return (
-        normalizeText(s.commune.name).includes(q) ||
-        s.commune.postalCode.startsWith(q) ||
-        normalizeText(s.delegationName).includes(q)
+        normalizeText(r.stat.commune.name).includes(q) ||
+        r.stat.commune.postalCode.startsWith(q) ||
+        normalizeText(r.stat.delegationName).includes(q)
       );
     });
 
     if (directorySort === 'articles') {
       list = [...list].sort(
         (a, b) =>
-          b.articleCount - a.articleCount ||
-          a.commune.name.localeCompare(b.commune.name, 'fr')
+          b.activeCount - a.activeCount ||
+          b.stat.articleCount - a.stat.articleCount ||
+          a.stat.commune.name.localeCompare(b.stat.commune.name, 'fr')
       );
     } else if (directorySort === 'alpha' || directorySort === 'uncovered') {
-      list = [...list].sort((a, b) => a.commune.name.localeCompare(b.commune.name, 'fr'));
+      list = [...list].sort((a, b) =>
+        a.stat.commune.name.localeCompare(b.stat.commune.name, 'fr')
+      );
     } else if (directorySort === 'delegation') {
       list = [...list].sort(
         (a, b) =>
-          a.delegationName.localeCompare(b.delegationName, 'fr') ||
-          b.articleCount - a.articleCount ||
-          a.commune.name.localeCompare(b.commune.name, 'fr')
+          a.stat.delegationName.localeCompare(b.stat.delegationName, 'fr') ||
+          b.activeCount - a.activeCount ||
+          a.stat.commune.name.localeCompare(b.stat.commune.name, 'fr')
       );
     }
     return list;
-  }, [communeStats, directoryQuery, directorySort]);
+  }, [directoryQuery, directorySort, filteredCommuneRows, isScopeFiltered]);
 
-  // Group by delegation when delegation sort is active
   const groupedByDelegation = useMemo(() => {
     if (directorySort !== 'delegation') return null;
     return DELEGATIONS.map((del) => ({
       id: del.id,
       name: del.name,
-      items: directoryStats.filter((s) => s.commune.delegationId === del.id),
+      items: directoryRows.filter((r) => r.stat.commune.delegationId === del.id),
     })).filter((g) => g.items.length > 0);
-  }, [directorySort, directoryStats]);
+  }, [directoryRows, directorySort]);
 
   const handleSelectCommune = useCallback(
     (code: string) => {
       if (!COMMUNE_BY_CODE.has(code)) return;
       setSelectedCommuneCode(code);
       setHoveredArticleId(null);
+      setPinnedArticleId(null);
       setDrawerMode('commune');
       setDrawerOpen(true);
+      setSheetExpanded(false);
       setEmphasizeUncovered(false);
+      syncMapHash(code, issueFilter);
       mapRef.current?.flyToCommune(code, true);
     },
-    []
+    [issueFilter]
   );
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedCommuneCode(null);
+    setHoveredArticleId(null);
+    setPinnedArticleId(null);
+    setDrawerOpen(false);
+    syncMapHash(null, issueFilter);
+    mapRef.current?.resetView();
+  }, [issueFilter]);
+
+  const handleScopeChange = useCallback((nextVal: string) => {
+    const nextScope = nextVal as MapScopeFilter;
+    setScope(nextScope);
+    setEmphasizeUncovered(false);
+    setPinnedArticleId(null);
+    if (nextScope !== 'carte') {
+      setDirectorySort((prev) => (prev === 'uncovered' ? 'articles' : prev));
+    }
+  }, []);
 
   const handleOpenDirectory = useCallback((initialSort?: DirectorySort) => {
     if (initialSort) {
@@ -293,7 +377,26 @@ export function MapHomeView({
     }
     setDrawerMode('directory');
     setDrawerOpen(true);
+    setSheetExpanded(false);
   }, []);
+
+  const handleTogglePinArticleArcs = useCallback(
+    (article: CorpusArticle) => {
+      if (pinnedArticleId === article.id) {
+        setPinnedArticleId(null);
+        if (selectedCommuneCode) {
+          mapRef.current?.flyToCommune(selectedCommuneCode, drawerOpen);
+        }
+        return;
+      }
+      setPinnedArticleId(article.id);
+      if (isMobileSheet) {
+        setSheetExpanded(false);
+      }
+      mapRef.current?.flyToCommunes(article.communeCodes, true);
+    },
+    [drawerOpen, isMobileSheet, pinnedArticleId, selectedCommuneCode]
+  );
 
   const handleDismissIntro = () => {
     setShowIntroPill(false);
@@ -306,11 +409,15 @@ export function MapHomeView({
 
   const handleClearIssueFilter = () => {
     setIssueFilter(null);
-    onNavigate('#/');
+    syncMapHash(selectedCommuneCode, null);
+    if (!selectedCommuneCode) {
+      onNavigate('#/');
+    }
   };
 
+  // Isolated ref update: zoom never triggers a React re-render of MapHomeView or the drawer
   const handleScaleChange = useCallback((km: number, px: number) => {
-    setScaleInfo({ km, px });
+    scaleBarRef.current?.update(km, px);
   }, []);
 
   const uncoveredCount = useMemo(
@@ -318,7 +425,19 @@ export function MapHomeView({
     [communeStats]
   );
 
+  const scopeLabel =
+    scope === 'multi-communes'
+      ? 'Multi-communes'
+      : scope === 'mag195'
+        ? '#195 illustrés'
+        : 'Carte · 20 numéros';
+
   const selectedArticleCountAll = selectedCommuneStat?.articleCount ?? 0;
+  const shouldShowIntro =
+    showIntroPill && !drawerOpen && issueFilter === null && selectedCommuneCode === null;
+  const zoomButtonSize = isMobileSheet ? 'icon-lg' : 'icon';
+  const showFloatingSelectionPill =
+    !drawerOpen && (selectedCommuneStat !== null || pinnedArticle !== null);
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-surface">
@@ -336,64 +455,93 @@ export function MapHomeView({
         onScaleChange={handleScaleChange}
       />
 
-      {/* Non-blocking dismissible intro pill under the floating top nav */}
-      {showIntroPill && !drawerOpen && (
-        <div className="pointer-events-none fixed inset-x-0 top-16 z-20 flex justify-center px-4 sm:top-20">
-          <div className="pointer-events-auto inline-flex items-center gap-2 rounded-control border border-line bg-raised py-1.5 ps-3.5 pe-2 text-xs font-medium text-fg shadow-card">
-            <span className="tabular-nums">
-              1 153 articles · 20 numéros · Cliquez une commune
-            </span>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Masquer l’indication"
-              onClick={handleDismissIntro}
-            >
-              <Icon icon={Close} size={12} />
-            </Button>
-          </div>
+      {/* Top stacked status area below floating nav (zero overlap on 390px mobile) */}
+      {(shouldShowIntro || issueFilter !== null) && (
+        <div className="pointer-events-none fixed inset-x-0 top-18 z-20 flex flex-col items-center gap-2 px-3 sm:top-20">
+          {issueFilter !== null && (
+            <div className="pointer-events-auto flex items-center gap-2 rounded-control border border-line-strong bg-raised py-1 ps-3 pe-1.5 text-sm shadow-card">
+              <Badge variant="accent">N° {issueFilter}</Badge>
+              <span className="text-fg-2 tabular-nums">
+                {formatNumberFr(mapArticles.length)} articles localisés
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Retirer le filtre de numéro"
+                onClick={handleClearIssueFilter}
+              >
+                <Icon icon={Close} size={16} />
+              </Button>
+            </div>
+          )}
+
+          {shouldShowIntro && (
+            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-control border border-line bg-raised py-1.5 ps-3.5 pe-2 text-xs font-medium text-fg shadow-card">
+              <span className="tabular-nums">
+                1 153 articles · 20 numéros · Cliquez une commune
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Masquer l’indication"
+                onClick={handleDismissIntro}
+              >
+                <Icon icon={Close} size={12} />
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Active issue filter pill (when coming from Le Mag' -> Voir ce numéro sur la carte) */}
-      {issueFilter !== null && (
-        <div className="pointer-events-none fixed start-4 top-20 z-20 flex items-center gap-2 sm:top-20">
-          <div className="pointer-events-auto flex items-center gap-2 rounded-control border border-line-strong bg-raised py-1 ps-3 pe-1.5 text-sm shadow-card">
-            <Badge variant="accent">N° {issueFilter}</Badge>
-            <span className="text-fg-2 tabular-nums">
-              {formatNumberFr(mapArticles.length)} articles localisés
+      {/* Floating bottom-center area: compact active-selection pill + Lime search/scope bar */}
+      <div
+        className={cn(
+          'pointer-events-none fixed inset-x-0 z-20 flex flex-col items-center gap-2 px-3 sm:px-4',
+          hasActivePlayer ? 'bottom-24 sm:bottom-24' : 'bottom-4 sm:bottom-6'
+        )}
+      >
+        {/* Keeps active commune / pinned multi-commune arcs controllable when drawer is collapsed */}
+        {showFloatingSelectionPill && (
+          <div className="pointer-events-auto flex max-w-full items-center gap-2 rounded-control border border-line-strong bg-raised py-1.5 ps-3 pe-1.5 shadow-card">
+            <Icon icon={Location} size={16} className="text-fg" />
+            <span className="truncate text-sm font-medium text-fg">
+              {pinnedArticle
+                ? `${pinnedArticle.communes.length} communes liées · ${pinnedArticle.title}`
+                : selectedCommuneStat?.commune.name}
             </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setDrawerMode('commune');
+                setDrawerOpen(true);
+              }}
+            >
+              Rouvrir
+            </Button>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Retirer le filtre de numéro"
-              onClick={handleClearIssueFilter}
+              aria-label="Effacer la sélection sur la carte"
+              onClick={handleClearSelection}
             >
               <Icon icon={Close} size={16} />
             </Button>
           </div>
-        </div>
-      )}
-
-      {/* Floating bottom-center Lime search / scope / Par commune control pill */}
-      <div
-        className={cn(
-          'pointer-events-none fixed inset-x-0 z-20 flex justify-center px-3 sm:px-4',
-          hasActivePlayer ? 'bottom-24 sm:bottom-24' : 'bottom-4 sm:bottom-6'
         )}
-      >
+
         <div className="pointer-events-auto flex w-full max-w-3xl flex-wrap items-center gap-2 rounded-panel border border-line bg-raised p-2 shadow-menu sm:flex-nowrap">
           {/* Searchable 207-commune Combobox */}
-          <div className="min-w-44 flex-1">
+          <div className="min-w-40 flex-1">
             <Combobox
               items={comboItems}
-              value={selectedCommuneStat}
+              value={selectedCommuneRow}
               inputValue={comboQuery}
               onInputValueChange={(val) => setComboQuery(val)}
-              itemToStringLabel={(item: CommuneStats) => item.commune.name}
-              onValueChange={(val: CommuneStats | null) => {
+              itemToStringLabel={(item: FilteredCommuneRow) => item.stat.commune.name}
+              onValueChange={(val: FilteredCommuneRow | null) => {
                 if (val) {
-                  handleSelectCommune(val.commune.code);
+                  handleSelectCommune(val.stat.commune.code);
                   setComboQuery('');
                 }
               }}
@@ -406,12 +554,14 @@ export function MapHomeView({
               <ComboboxContent>
                 <ComboboxEmpty>Aucune commune correspondante.</ComboboxEmpty>
                 <ComboboxList>
-                  {(item: CommuneStats) => (
-                    <ComboboxItem key={item.commune.code} value={item}>
+                  {(item: FilteredCommuneRow) => (
+                    <ComboboxItem key={item.stat.commune.code} value={item}>
                       <span className="flex w-full items-center justify-between gap-3 pe-5">
-                        <span className="truncate font-medium text-fg">{item.commune.name}</span>
+                        <span className="truncate font-medium text-fg">
+                          {item.stat.commune.name}
+                        </span>
                         <span className="shrink-0 text-xs text-fg-3 tabular-nums">
-                          {item.articleCount > 0 ? `${item.articleCount} art.` : '0 mention'}
+                          {item.activeCount > 0 ? `${item.activeCount} art.` : '0 mention'}
                         </span>
                       </span>
                     </ComboboxItem>
@@ -421,15 +571,13 @@ export function MapHomeView({
             </Combobox>
           </div>
 
-          {/* Quick scope Segmented control */}
+          {/* Desktop scope Segmented control (distinct name from drawer control) */}
           <div className="hidden md:block">
             <Segmented
+              name="map-scope-bar"
               size="sm"
               value={scope}
-              onValueChange={(val) => {
-                setScope(val as MapScopeFilter);
-                setEmphasizeUncovered(false);
-              }}
+              onValueChange={handleScopeChange}
               aria-label="Filtrer les articles affichés sur la carte"
             >
               <SegmentedItem value="carte">Carte · 785</SegmentedItem>
@@ -438,7 +586,7 @@ export function MapHomeView({
             </Segmented>
           </div>
 
-          {/* Par commune directory trigger (single Lime primary CTA on map view when drawer closed) */}
+          {/* Par commune directory trigger (single Lime primary CTA when drawer is closed) */}
           <Button
             variant={drawerOpen ? 'solid' : 'primary'}
             size="md"
@@ -450,14 +598,13 @@ export function MapHomeView({
         </div>
       </div>
 
-      {/* Bottom-right minimal zoom stack + metric scale bar + density legend toggle */}
+      {/* Bottom-right minimal zoom stack (>= 44px mobile hit targets) + isolated metric scale bar */}
       <div
         className={cn(
           'fixed end-3 z-20 flex flex-col items-end gap-2 sm:end-5',
           hasActivePlayer ? 'bottom-40 sm:bottom-24' : 'bottom-24 sm:bottom-6'
         )}
       >
-        {/* Expandable compact choropleth legend */}
         {showLegend && (
           <Card variant="raised" className="w-60 border border-line p-3.5">
             <div className="flex items-center justify-between gap-2">
@@ -472,11 +619,9 @@ export function MapHomeView({
               </Button>
             </div>
             <div className="flex flex-col gap-2 text-xs text-fg-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2">
-                  <span className="size-3.5 rounded-sm border border-dashed border-line-strong bg-surface" />
-                  <span>0 mention ({uncoveredCount} communes)</span>
-                </span>
+              <div className="flex items-center gap-2">
+                <span className="size-3.5 rounded-sm border border-dashed border-line-strong bg-surface" />
+                <span>0 mention ({uncoveredCount} communes)</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="size-3.5 rounded-sm border border-line-strong bg-page" />
@@ -510,20 +655,19 @@ export function MapHomeView({
           </Card>
         )}
 
-        {/* Zoom + Recenter + Legend button stack */}
         <div className="flex flex-col gap-1 rounded-panel border border-line bg-raised p-1 shadow-card">
           <Tooltip>
             <TooltipTrigger
               render={
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size={zoomButtonSize}
                   aria-label="Zoomer sur la carte"
                   onClick={() => mapRef.current?.zoomIn()}
                 />
               }
             >
-              <Icon icon={Add} size={16} />
+              <Icon icon={Add} size={20} />
             </TooltipTrigger>
             <TooltipContent side="left">Zoomer</TooltipContent>
           </Tooltip>
@@ -533,13 +677,13 @@ export function MapHomeView({
               render={
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size={zoomButtonSize}
                   aria-label="Dézoomer sur la carte"
                   onClick={() => mapRef.current?.zoomOut()}
                 />
               }
             >
-              <Icon icon={Subtract} size={16} />
+              <Icon icon={Subtract} size={20} />
             </TooltipTrigger>
             <TooltipContent side="left">Dézoomer</TooltipContent>
           </Tooltip>
@@ -549,7 +693,7 @@ export function MapHomeView({
               render={
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size={zoomButtonSize}
                   aria-label="Recentrer le 44"
                   onClick={() => {
                     mapRef.current?.resetView();
@@ -558,7 +702,7 @@ export function MapHomeView({
                 />
               }
             >
-              <Icon icon={CenterCircle} size={16} />
+              <Icon icon={CenterCircle} size={20} />
             </TooltipTrigger>
             <TooltipContent side="left">Recentrer le 44</TooltipContent>
           </Tooltip>
@@ -570,34 +714,26 @@ export function MapHomeView({
               render={
                 <Button
                   variant={showLegend ? 'secondary' : 'ghost'}
-                  size="icon-sm"
+                  size={zoomButtonSize}
                   aria-label="Afficher la légende cartographique"
                   onClick={() => setShowLegend((v) => !v)}
                 />
               }
             >
-              <Icon icon={Layers} size={16} />
+              <Icon icon={Layers} size={20} />
             </TooltipTrigger>
             <TooltipContent side="left">Légende et densité</TooltipContent>
           </Tooltip>
         </div>
 
-        {/* Metric scale bar */}
-        <div
-          aria-hidden="true"
-          className="hidden items-center gap-2 rounded-control border border-line bg-raised px-2.5 py-1 text-xs font-medium text-fg-2 shadow-card sm:flex"
-        >
-          <span
-            style={{ '--scale-w': `${scaleInfo.px}px` } as React.CSSProperties}
-            className="block h-1.5 w-(--scale-w) border-x border-b border-fg-2"
-          />
-          <span className="tabular-nums">{scaleInfo.km} km</span>
-        </div>
+        {/* Isolated scale bar: never re-renders MapHomeView or the 278-card drawer */}
+        <MapScaleBar ref={scaleBarRef} />
       </div>
 
-      {/* On-demand right Lime Sheet (mobile bottom sheet) — always mounted */}
+      {/* Non-blocking on-demand Lime Sheet (half-height peek on mobile, right 400px on desktop) */}
       <Sheet
         side="auto"
+        modal={false}
         open={drawerOpen}
         onOpenChange={(open) => {
           setDrawerOpen(open);
@@ -606,7 +742,10 @@ export function MapHomeView({
           }
         }}
       >
-        <SheetContent>
+        <SheetContent
+          showBackdrop={false}
+          bottomHeight={sheetExpanded ? 'full' : 'half'}
+        >
           {drawerMode === 'commune' && selectedCommuneStat ? (
             <>
               <SheetHeader>
@@ -617,6 +756,9 @@ export function MapHomeView({
                       ? `${selectedCommuneArticles.length} article${selectedCommuneArticles.length > 1 ? 's' : ''}`
                       : '0 mention'}
                   </Badge>
+                  {isScopeFiltered && (
+                    <Badge variant="outline">{scopeLabel}</Badge>
+                  )}
                 </div>
                 <SheetTitle>{selectedCommuneStat.commune.name}</SheetTitle>
                 <SheetDescription>
@@ -625,7 +767,10 @@ export function MapHomeView({
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="flex items-center justify-between gap-2 border-y border-line px-5 py-2.5">
+              <div
+                data-base-ui-swipe-ignore=""
+                className="flex items-center justify-between gap-2 border-y border-line px-5 py-2"
+              >
                 <Button
                   variant="ghost"
                   size="sm"
@@ -634,10 +779,22 @@ export function MapHomeView({
                 >
                   Toutes les communes
                 </Button>
-                {selectedCommuneArticles.some((a) => a.isMultiCommune) && (
-                  <span className="text-xs text-fg-3">
-                    Survolez un article multi-communes
-                  </span>
+
+                {isMobileSheet ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<Icon icon={sheetExpanded ? ChevronDown : ChevronUp} size={16} />}
+                    onClick={() => setSheetExpanded((v) => !v)}
+                  >
+                    {sheetExpanded ? 'Voir la carte' : 'Agrandir'}
+                  </Button>
+                ) : (
+                  selectedCommuneArticles.some((a) => a.isMultiCommune) && (
+                    <span className="text-xs text-fg-3">
+                      Survolez ou épinglez les liens
+                    </span>
+                  )
                 )}
               </div>
 
@@ -697,6 +854,7 @@ export function MapHomeView({
                         onClick={() => {
                           setScope('carte');
                           setIssueFilter(null);
+                          syncMapHash(selectedCommuneCode, null);
                         }}
                       >
                         Afficher tous les articles
@@ -705,92 +863,103 @@ export function MapHomeView({
                   </Empty>
                 ) : (
                   <div className="flex flex-col gap-3">
-                    {selectedCommuneArticles.map((article, idx) => (
-                      <Card
-                        key={article.id}
-                        variant="surface"
-                        className="p-4"
-                        onMouseEnter={() => {
-                          if (article.isMultiCommune) setHoveredArticleId(article.id);
-                        }}
-                        onMouseLeave={() => {
-                          if (hoveredArticleId === article.id) setHoveredArticleId(null);
-                        }}
-                      >
-                        {article.isCuratedPhoto && (
-                          <div className="overflow-hidden rounded-md bg-surface-2">
-                            <img
-                              src={article.imageUrl}
-                              alt={article.title}
-                              loading="lazy"
-                              className="aspect-video w-full object-cover"
-                            />
-                          </div>
-                        )}
-
-                        <CardContent className="gap-2.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="neutral">{article.rubrique}</Badge>
-                            <Badge variant="outline">
-                              {article.issueLabel} · {article.publishedDate}
-                            </Badge>
-                            {article.isMultiCommune && (
-                              <Badge variant="accent">
-                                {article.communes.length} communes
-                              </Badge>
-                            )}
-                          </div>
-
-                          <h3 className="text-base leading-snug font-semibold text-fg">
-                            {article.title}
-                          </h3>
-
-                          <p className="line-clamp-3 text-sm leading-normal text-fg-2">
-                            {article.excerpt}
-                          </p>
-
-                          {/* Clickable multi-commune chips flying directly on the Canvas */}
-                          {article.communeCodes.length > 1 && (
-                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                              {article.communeCodes.map((code, cIdx) => {
-                                const name = article.communes[cIdx] ?? code;
-                                const isCurrent = code === selectedCommuneCode;
-                                return (
-                                  <Chip
-                                    key={code}
-                                    pressed={isCurrent}
-                                    onPressedChange={() => {
-                                      if (!isCurrent) {
-                                        handleSelectCommune(code);
-                                      }
-                                    }}
-                                  >
-                                    {name}
-                                  </Chip>
-                                );
-                              })}
+                    {selectedCommuneArticles.map((article, idx) => {
+                      const isPinned = pinnedArticleId === article.id;
+                      return (
+                        <Card
+                          key={article.id}
+                          variant={isPinned ? 'outline' : 'surface'}
+                          className="p-4"
+                          onMouseEnter={() => {
+                            if (article.isMultiCommune) setHoveredArticleId(article.id);
+                          }}
+                          onMouseLeave={() => {
+                            if (hoveredArticleId === article.id) setHoveredArticleId(null);
+                          }}
+                        >
+                          {article.isCuratedPhoto && (
+                            <div className="overflow-hidden rounded-md bg-surface-2">
+                              <img
+                                src={article.imageUrl}
+                                alt={article.title}
+                                loading="lazy"
+                                className="aspect-video w-full object-cover"
+                              />
                             </div>
                           )}
 
-                          <div className="flex items-center justify-between gap-2 pt-1">
-                            <span className="text-xs text-fg-3 tabular-nums">
-                              {article.readingMinutes} min de lecture
-                            </span>
-                            <Button
-                              variant={idx === 0 ? 'primary' : 'secondary'}
-                              size="sm"
-                              onClick={() => {
-                                setDrawerOpen(false);
-                                onNavigate(`#/articles/${encodeURIComponent(article.slug)}`);
-                              }}
-                            >
-                              Lire l’article
-                              <Icon icon={ArrowRight} size={16} />
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
+                          <CardContent className="gap-2.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant="neutral">{article.rubrique}</Badge>
+                              <Badge variant="outline">
+                                {article.issueLabel} · {article.publishedDate}
+                              </Badge>
+                              {article.isMultiCommune && (
+                                <Badge variant="accent">
+                                  {article.communes.length} communes
+                                </Badge>
+                              )}
+                            </div>
+
+                            <h3 className="text-base leading-snug font-semibold text-fg">
+                              {article.title}
+                            </h3>
+
+                            <p className="line-clamp-3 text-sm leading-normal text-fg-2">
+                              {article.excerpt}
+                            </p>
+
+                            {/* Multi-commune arc pin control (works on touch, click, and keyboard) + commune jump chips */}
+                            {article.communeCodes.length > 1 && (
+                              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                <Chip
+                                  pressed={isPinned}
+                                  onPressedChange={() => handleTogglePinArticleArcs(article)}
+                                >
+                                  <Icon icon={LinkIconGlyph} size={12} />
+                                  {isPinned ? 'Liens épinglés' : 'Voir les liens'}
+                                </Chip>
+
+                                {article.communeCodes.map((code, cIdx) => {
+                                  const name = article.communes[cIdx] ?? code;
+                                  const isCurrent = code === selectedCommuneCode;
+                                  return (
+                                    <Chip
+                                      key={code}
+                                      pressed={isCurrent}
+                                      onPressedChange={() => {
+                                        if (!isCurrent) {
+                                          handleSelectCommune(code);
+                                        }
+                                      }}
+                                    >
+                                      {name}
+                                    </Chip>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            <div className="flex items-center justify-between gap-2 pt-1">
+                              <span className="text-xs text-fg-3 tabular-nums">
+                                {article.readingMinutes} min de lecture
+                              </span>
+                              <Button
+                                variant={idx === 0 ? 'primary' : 'secondary'}
+                                size="sm"
+                                onClick={() => {
+                                  setDrawerOpen(false);
+                                  onNavigate(`#/articles/${encodeURIComponent(article.slug)}`);
+                                }}
+                              >
+                                Lire l’article
+                                <Icon icon={ArrowRight} size={16} />
+                              </Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
                   </div>
                 )}
               </SheetBody>
@@ -800,17 +969,40 @@ export function MapHomeView({
               <SheetHeader>
                 <SheetTitle>Par commune</SheetTitle>
                 <SheetDescription>
-                  207 communes de Loire-Atlantique · 179 citées, 28 sans mention détectée
+                  {directorySort === 'uncovered'
+                    ? `${uncoveredCount} communes sans mention détectée dans les 20 numéros`
+                    : isScopeFiltered
+                      ? `${directoryRows.length} communes dans ${scopeLabel} · ${formatNumberFr(mapArticles.length)} articles`
+                      : '207 communes de Loire-Atlantique · 179 citées, 28 sans mention détectée'}
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="flex flex-col gap-3 border-b border-line px-5 pb-4">
-                <Input
-                  aria-label="Filtrer la liste des 207 communes"
-                  placeholder="Nom de commune ou code postal..."
-                  value={directoryQuery}
-                  onChange={(e) => setDirectoryQuery(e.target.value)}
-                />
+              {/* data-base-ui-swipe-ignore prevents Drawer swipe gesture from swallowing radio/chip taps */}
+              <div
+                data-base-ui-swipe-ignore=""
+                className="flex flex-col gap-3 border-b border-line px-5 pb-4"
+              >
+                <div className="flex items-center gap-2">
+                  <div className="flex-1">
+                    <Input
+                      aria-label="Filtrer la liste des 207 communes"
+                      placeholder="Nom de commune ou code postal..."
+                      value={directoryQuery}
+                      onChange={(e) => setDirectoryQuery(e.target.value)}
+                    />
+                  </div>
+                  {isMobileSheet && (
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      aria-label={sheetExpanded ? 'Réduire le panneau pour voir la carte' : 'Agrandir le panneau'}
+                      onClick={() => setSheetExpanded((v) => !v)}
+                    >
+                      <Icon icon={sheetExpanded ? ChevronDown : ChevronUp} size={16} />
+                    </Button>
+                  )}
+                </div>
+
                 <div className="flex flex-wrap gap-1.5">
                   <Chip
                     pressed={directorySort === 'articles'}
@@ -850,13 +1042,14 @@ export function MapHomeView({
                   </Chip>
                 </div>
 
-                {/* Mobile scope switch inside drawer too */}
+                {/* Mobile scope switch inside drawer (distinct name + swipe-ignored) */}
                 <div className="md:hidden">
                   <Segmented
+                    name="map-scope-drawer"
                     size="sm"
                     fill
                     value={scope}
-                    onValueChange={(val) => setScope(val as MapScopeFilter)}
+                    onValueChange={handleScopeChange}
                     aria-label="Portée sur la carte"
                   >
                     <SegmentedItem value="carte">Carte</SegmentedItem>
@@ -867,14 +1060,14 @@ export function MapHomeView({
               </div>
 
               <SheetBody className="px-2 py-2">
-                {directoryStats.length === 0 ? (
+                {directoryRows.length === 0 ? (
                   <Empty>
                     <EmptyIcon>
                       <Icon icon={Earth} size={24} />
                     </EmptyIcon>
                     <EmptyTitle>Aucune commune trouvée</EmptyTitle>
                     <EmptyDescription>
-                      Essayez un autre nom ou effacez le filtre pour afficher les 207 communes.
+                      Essayez un autre nom ou changez de filtre pour afficher les communes.
                     </EmptyDescription>
                   </Empty>
                 ) : groupedByDelegation ? (
@@ -886,14 +1079,18 @@ export function MapHomeView({
                           <Badge variant="neutral">{group.items.length} communes</Badge>
                         </div>
                         <List variant="grouped">
-                          {group.items.map((stat) => (
+                          {group.items.map(({ stat, activeCount }) => (
                             <ListItem
                               key={stat.commune.code}
                               title={stat.commune.name}
-                              description={`${stat.commune.postalCode} · ${formatNumberFr(stat.commune.population)} hab.`}
+                              description={
+                                isScopeFiltered
+                                  ? `${stat.commune.postalCode} · ${stat.articleCount} au total`
+                                  : `${stat.commune.postalCode} · ${formatNumberFr(stat.commune.population)} hab.`
+                              }
                               trailing={
-                                <Badge variant={stat.articleCount > 0 ? 'neutral' : 'outline'}>
-                                  {stat.articleCount}
+                                <Badge variant={activeCount > 0 ? 'neutral' : 'outline'}>
+                                  {activeCount}
                                 </Badge>
                               }
                               chevron
@@ -906,14 +1103,18 @@ export function MapHomeView({
                   </div>
                 ) : (
                   <List variant="plain">
-                    {directoryStats.map((stat) => (
+                    {directoryRows.map(({ stat, activeCount }) => (
                       <ListItem
                         key={stat.commune.code}
                         title={stat.commune.name}
-                        description={`${DELEGATION_NAME_BY_ID[stat.commune.delegationId]} · ${formatNumberFr(stat.commune.population)} hab.`}
+                        description={
+                          isScopeFiltered
+                            ? `${DELEGATION_NAME_BY_ID[stat.commune.delegationId]} · ${stat.articleCount} au total`
+                            : `${DELEGATION_NAME_BY_ID[stat.commune.delegationId]} · ${formatNumberFr(stat.commune.population)} hab.`
+                        }
                         trailing={
-                          <Badge variant={stat.articleCount > 0 ? 'neutral' : 'outline'}>
-                            {stat.articleCount > 0 ? `${stat.articleCount} art.` : '0'}
+                          <Badge variant={activeCount > 0 ? 'neutral' : 'outline'}>
+                            {activeCount > 0 ? `${activeCount} art.` : '0'}
                           </Badge>
                         }
                         chevron

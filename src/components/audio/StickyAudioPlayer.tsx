@@ -144,12 +144,13 @@ export function StickyAudioPlayer({
 
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="truncate text-sm font-semibold text-fg">
                 {episode.article.title}
               </span>
-              <Badge variant="outline" className="hidden lg:inline-flex">
-                Piste muette · Phase 3
+              <Badge variant="warn">
+                <Icon icon={VolumeMute} size={12} />
+                Aperçu muet · Phase 3
               </Badge>
             </div>
             <span className="shrink-0 text-xs text-fg-3 tabular-nums">

@@ -77,27 +77,50 @@ const viewportBySide: Record<ResolvedSide, string> = {
   left: 'justify-start p-2',
 };
 
-type SheetContentProps = DrawerPrimitive.Popup.Props;
+type SheetContentProps = DrawerPrimitive.Popup.Props & {
+  /** Whether to render the dimmed scrim behind the sheet. True by default. */
+  showBackdrop?: boolean;
+  /** Height mode for bottom sheets: full (90dvh) or half (52dvh peek). */
+  bottomHeight?: 'full' | 'half';
+};
 
-function SheetContent({className, children, ...props}: SheetContentProps) {
+function SheetContent({
+  className,
+  children,
+  showBackdrop = true,
+  bottomHeight = 'full',
+  ...props
+}: SheetContentProps) {
   const container = useLimePortal();
   const side = useContext(SheetContext);
   return (
     <DrawerPrimitive.Portal container={container}>
-      <DrawerPrimitive.Backdrop
-        data-slot="sheet-backdrop"
+      {showBackdrop && (
+        <DrawerPrimitive.Backdrop
+          data-slot="sheet-backdrop"
+          className={cn(
+            'fixed inset-0 z-(--z-dialog) bg-scrim opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-(--dur-slow) ease-(--ease-out)',
+            'data-swiping:transition-none data-starting-style:opacity-0 data-ending-style:opacity-0',
+          )}
+        />
+      )}
+      <DrawerPrimitive.Viewport
+        data-slot="sheet-viewport"
         className={cn(
-          'fixed inset-0 z-(--z-dialog) bg-scrim opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-(--dur-slow) ease-(--ease-out)',
-          'data-swiping:transition-none data-starting-style:opacity-0 data-ending-style:opacity-0',
+          'fixed inset-0 z-(--z-dialog) flex',
+          viewportBySide[side],
+          !showBackdrop && 'pointer-events-none',
         )}
-      />
-      <DrawerPrimitive.Viewport data-slot="sheet-viewport" className={cn('fixed inset-0 z-(--z-dialog) flex', viewportBySide[side])}>
+      >
         <DrawerPrimitive.Popup
           data-slot="sheet-content"
           data-side={side}
           className={mergeClass([
-            'flex flex-col overflow-hidden bg-raised text-fg shadow-overlay outline-none data-swiping:select-none',
-            popupBySide[side], motion,
+            'pointer-events-auto flex flex-col overflow-hidden bg-raised text-fg shadow-overlay outline-none data-swiping:select-none',
+            popupBySide[side],
+            side === 'bottom' && bottomHeight === 'half' && 'max-h-[52dvh]',
+            !showBackdrop && 'border border-line',
+            motion,
           ], className)}
           {...props}
         >

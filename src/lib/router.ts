@@ -9,6 +9,14 @@ export type Route =
   | { name: 'magazine-issue'; issueNumber: number; params: URLSearchParams }
   | { name: 'about'; params: URLSearchParams };
 
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export function parseHash(rawHash: string): Route {
   const hash = rawHash.replace(/^#/, '');
 
@@ -30,7 +38,7 @@ export function parseHash(rawHash: string): Route {
   }
   const articleMatch = path.match(/^\/articles\/([^/]+)$/);
   if (articleMatch) {
-    return { name: 'article', slug: decodeURIComponent(articleMatch[1]), params };
+    return { name: 'article', slug: safeDecodeURIComponent(articleMatch[1]), params };
   }
   if (path === '/podcasts') {
     return { name: 'podcasts', params };

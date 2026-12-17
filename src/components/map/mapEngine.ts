@@ -449,20 +449,24 @@ export class LoireAtlantiqueMapEngine {
 
     const spanW = Math.max(36, item.maxX - item.minX);
     const spanH = Math.max(36, item.maxY - item.minY);
+    const isDesktop = this.width >= 640;
+    const availW = offsetForDrawer && isDesktop ? Math.max(220, this.width - 432) : this.width - 48;
+    const availH = offsetForDrawer && !isDesktop ? Math.max(160, this.height * 0.44 - 72) : this.height - 160;
     const desiredZoom = Math.max(
-      2.2,
-      Math.min(4.2, Math.min((this.width * 0.28) / (spanW * this.baseScale), (this.height * 0.28) / (spanH * this.baseScale)))
+      2.0,
+      Math.min(4.0, Math.min((availW * 0.36) / (spanW * this.baseScale), (availH * 0.42) / (spanH * this.baseScale)))
     );
 
-    // On desktop when the right 400px sheet is open, nudge target center slightly right so the commune sits centered in the visible left canvas
-    const drawerShiftPx = offsetForDrawer && this.width >= 900 ? 185 : 0;
     const targetScale = this.baseScale * desiredZoom;
-    const shiftedCx = item.geo.cx + drawerShiftPx / targetScale;
+    // Desktop right sheet (400px): nudge center right so commune sits centered in left visible area.
+    // Mobile half bottom sheet (~52dvh): nudge center down so commune sits centered in top visible map half.
+    const drawerShiftX = offsetForDrawer && isDesktop ? 200 : 0;
+    const drawerShiftY = offsetForDrawer && !isDesktop ? this.height * 0.21 : 0;
 
     this.vx = 0;
     this.vy = 0;
-    this.targetCx = this.clampCx(shiftedCx);
-    this.targetCy = this.clampCy(item.geo.cy);
+    this.targetCx = this.clampCx(item.geo.cx + drawerShiftX / targetScale);
+    this.targetCy = this.clampCy(item.geo.cy + drawerShiftY / targetScale);
     this.targetZoom = desiredZoom;
 
     if (this.reducedMotion) {
@@ -473,10 +477,10 @@ export class LoireAtlantiqueMapEngine {
     this.requestRender();
   }
 
-  public flyToCommunes(codes: string[]): void {
+  public flyToCommunes(codes: string[], offsetForDrawer = true): void {
     if (codes.length === 0) return;
     if (codes.length === 1) {
-      this.flyToCommune(codes[0], true);
+      this.flyToCommune(codes[0], offsetForDrawer);
       return;
     }
     let minX = Number.POSITIVE_INFINITY;
@@ -498,19 +502,21 @@ export class LoireAtlantiqueMapEngine {
 
     const spanW = Math.max(90, maxX - minX);
     const spanH = Math.max(90, maxY - minY);
-    const usableW = this.width >= 900 ? this.width - 440 : this.width - 64;
-    const usableH = this.height - 200;
+    const isDesktop = this.width >= 640;
+    const usableW = offsetForDrawer && isDesktop ? Math.max(240, this.width - 448) : this.width - 56;
+    const usableH = offsetForDrawer && !isDesktop ? Math.max(180, this.height * 0.44 - 76) : this.height - 200;
     const fitZoom = Math.max(
-      1,
+      0.85,
       Math.min(3.5, Math.min(usableW / (spanW * this.baseScale), usableH / (spanH * this.baseScale)) * 0.78)
     );
-    const drawerShiftPx = this.width >= 900 ? 185 : 0;
+    const drawerShiftX = offsetForDrawer && isDesktop ? 200 : 0;
+    const drawerShiftY = offsetForDrawer && !isDesktop ? this.height * 0.21 : 0;
     const targetScale = this.baseScale * fitZoom;
 
     this.vx = 0;
     this.vy = 0;
-    this.targetCx = this.clampCx((minX + maxX) / 2 + drawerShiftPx / targetScale);
-    this.targetCy = this.clampCy((minY + maxY) / 2);
+    this.targetCx = this.clampCx((minX + maxX) / 2 + drawerShiftX / targetScale);
+    this.targetCy = this.clampCy((minY + maxY) / 2 + drawerShiftY / targetScale);
     this.targetZoom = fitZoom;
 
     if (this.reducedMotion) {

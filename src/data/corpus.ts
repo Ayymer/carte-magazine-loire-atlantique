@@ -62,6 +62,8 @@ export interface CorpusArticle {
   calameoUrl: string;
   issuePageUrl: string;
   pageRef: string;
+  /** Precomputed normalized full-text haystack (title, metadata, communes, excerpt, paragraphs) */
+  searchText?: string;
 }
 
 export interface CommuneStats {
@@ -124,6 +126,13 @@ export function normalizeText(value: string): string {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
+export function getArticleSearchText(article: CorpusArticle): string {
+  if (article.searchText !== undefined) return article.searchText;
+  return normalizeText(
+    `${article.title} ${article.rubrique} ${article.communes.join(' ')} ${article.primaryCommune} ${article.delegationLabels.join(' ')} ${article.issueLabel} ${article.publishedDate} ${article.excerpt} ${article.paragraphs.join(' ')}`
+  );
+}
+
 let cachedCorpus: CorpusArticle[] | null = null;
 
 export async function loadCorpus(): Promise<CorpusArticle[]> {
@@ -132,7 +141,13 @@ export async function loadCorpus(): Promise<CorpusArticle[]> {
   if (!res.ok) {
     throw new Error(`Impossible de charger le corpus (${res.status})`);
   }
-  const data = (await res.json()) as CorpusArticle[];
+  const raw = (await res.json()) as CorpusArticle[];
+  const data = raw.map((article) => ({
+    ...article,
+    searchText: normalizeText(
+      `${article.title} ${article.rubrique} ${article.communes.join(' ')} ${article.primaryCommune} ${article.delegationLabels.join(' ')} ${article.issueLabel} ${article.publishedDate} ${article.excerpt} ${article.paragraphs.join(' ')}`
+    ),
+  }));
   cachedCorpus = data;
   return data;
 }

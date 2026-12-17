@@ -18,6 +18,7 @@ import { Input } from '@/components/lime/ui/input';
 import { List, ListIcon, ListItem } from '@/components/lime/ui/list';
 import { Separator } from '@/components/lime/ui/separator';
 import {
+  getArticleSearchText,
   normalizeText,
   type CommuneStats,
   type CorpusArticle,
@@ -71,9 +72,7 @@ export function GlobalSearchDialog({
     const tokens = trimmed.split(/\s+/).filter(Boolean);
     return corpus
       .filter((a) => {
-        const hay = normalizeText(
-          `${a.title} ${a.rubrique} ${a.communes.join(' ')} ${a.issueLabel} ${a.excerpt}`
-        );
+        const hay = getArticleSearchText(a);
         return tokens.every((t) => hay.includes(t));
       })
       .slice(0, 12);
