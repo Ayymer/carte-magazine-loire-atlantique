@@ -497,7 +497,7 @@ export function MapHomeView({
       <div
         className={cn(
           'pointer-events-none fixed inset-x-0 z-20 flex flex-col items-center gap-2 px-3 sm:px-4',
-          hasActivePlayer ? 'bottom-24 sm:bottom-24' : 'bottom-4 sm:bottom-6'
+          hasActivePlayer ? 'bottom-28 sm:bottom-24' : 'bottom-4 sm:bottom-6'
         )}
       >
         {/* Keeps active commune / pinned multi-commune arcs controllable when drawer is collapsed */}
@@ -602,7 +602,13 @@ export function MapHomeView({
       <div
         className={cn(
           'fixed end-3 z-20 flex flex-col items-end gap-2 sm:end-5',
-          hasActivePlayer ? 'bottom-40 sm:bottom-24' : 'bottom-24 sm:bottom-6'
+          hasActivePlayer
+            ? showFloatingSelectionPill
+              ? 'bottom-64 lg:bottom-24'
+              : 'bottom-48 lg:bottom-24'
+            : showFloatingSelectionPill
+              ? 'bottom-40 lg:bottom-6'
+              : 'bottom-24 lg:bottom-6'
         )}
       >
         {showLegend && (
