@@ -267,8 +267,8 @@ export function AboutView({ metrics, hasActivePlayer, onNavigate }: AboutViewPro
                 <dd className="text-sm leading-normal text-fg-2 sm:text-end">
                   <strong className="font-semibold text-fg">INSEE</strong> (populations légales
                   2023, décret de décembre 2025 en vigueur au 1er janvier 2026) &amp;{' '}
-                  <strong className="font-semibold text-fg">IGN / Etalab · Admin Express</strong>{' '}
-                  (contours des 207 communes, consulté en décembre 2026), sous{' '}
+                  <strong className="font-semibold text-fg">IGN / Etalab · Admin Express COG 2026</strong>{' '}
+                  (contours des 207 communes, millésime au 1er janvier 2026), sous{' '}
                   <a
                     href={LICENCE_OUVERTE_URL}
                     target="_blank"
@@ -303,7 +303,7 @@ export function AboutView({ metrics, hasActivePlayer, onNavigate }: AboutViewPro
               ) restent la propriété exclusive du{' '}
               <strong className="font-semibold text-fg">Département de Loire-Atlantique</strong>, de
               ses journalistes et de ses photographes. Ils sont présentés strictement dans le cadre
-              de ce prototype académique non indexé et non commercial, et seront retirés ou
+              de ce prototype académique non commercial (balise <code>noindex, nofollow</code>), et seront retirés ou
               restreints sans délai sur simple demande du Département de Loire-Atlantique ou de tout
               ayant droit via{' '}
               <a
@@ -346,7 +346,7 @@ export function AboutView({ metrics, hasActivePlayer, onNavigate }: AboutViewPro
               de l’interface carte (<code className="font-mono text-sm text-fg">sessionStorage</code>
               ) sont enregistrés localement dans le navigateur.{' '}
               <strong className="font-semibold text-fg">Données techniques standards :</strong>{' '}
-              GitHub Pages journalise les adresses IP à des fins de sécurité et de routage, et les
+              GitHub Pages journalise les adresses IP à des fins de sécurité, et les
               polices sont chargées depuis{' '}
               <strong className="font-semibold text-fg">Google Fonts</strong>.
             </p>
