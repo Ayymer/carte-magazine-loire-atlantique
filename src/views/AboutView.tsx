@@ -15,7 +15,9 @@ import { Separator } from '@/components/lime/ui/separator';
 import { formatNumberFr, type CorpusMetrics } from '@/data/corpus';
 import { cn } from '@/lib/lime/utils';
 
-const OBSERVATORY_URL = 'https://ayymer.github.io/audit-magazine-loire-atlantique/';
+const OBSERVATORY_URL = 'https://observatoire-mag44.aymericfremont.com/';
+const EXTERNAL_LINK_CLASS =
+  'font-medium text-fg underline decoration-line-strong underline-offset-4 transition-colors duration-(--dur-instant) hover:decoration-fg';
 
 export interface AboutViewProps {
   metrics: CorpusMetrics;
@@ -143,6 +145,145 @@ export function AboutView({ metrics, hasActivePlayer, onNavigate }: AboutViewPro
           </div>
         </CardContent>
       </Card>
+
+      <Separator />
+
+      {/* Credits, licenses and legal/privacy notice */}
+      <section className="flex flex-col gap-6" aria-labelledby="credits-mentions-heading">
+        <h2 id="credits-mentions-heading" className="text-lg font-semibold text-fg">
+          Crédits, licences et mentions légales
+        </h2>
+
+        <Card variant="outline" className="p-5">
+          <CardContent className="gap-1.5">
+            <h3 className="text-base font-semibold text-fg">Statut du projet (non officiel)</h3>
+            <p className="text-sm leading-normal text-fg-2">
+              Prototype académique indépendant réalisé en 2026 dans le cadre du Master Media Design
+              Lab à l’École de design Nantes Atlantique (EDNA · Projet long, Groupe 1). Ce site
+              n’est pas un service officiel du Département de Loire-Atlantique et n’engage pas la
+              collectivité.
+            </p>
+          </CardContent>
+        </Card>
+
+        <div className="flex flex-col gap-3">
+          <h3 className="text-base font-semibold text-fg">Crédits et liens</h3>
+          <Card variant="surface" className="p-0">
+            <dl className="divide-y divide-line">
+              <div className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <dt className="text-sm font-medium text-fg">Conception et développement</dt>
+                <dd className="text-sm text-fg-2 sm:text-end">
+                  <a
+                    href="https://aymericfremont.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={EXTERNAL_LINK_CLASS}
+                  >
+                    Aymeric Fremont
+                  </a>
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <dt className="text-sm font-medium text-fg">Cadre pédagogique</dt>
+                <dd className="text-sm text-fg-2 sm:text-end">
+                  <a
+                    href="https://www.lecolededesign.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={EXTERNAL_LINK_CLASS}
+                  >
+                    École de design Nantes Atlantique (EDNA · Media Design Lab)
+                  </a>
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <dt className="text-sm font-medium text-fg">Observatoire d’audit associé</dt>
+                <dd className="text-sm text-fg-2 sm:text-end">
+                  <a
+                    href={OBSERVATORY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={EXTERNAL_LINK_CLASS}
+                  >
+                    observatoire-mag44.aymericfremont.com
+                  </a>
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <dt className="text-sm font-medium text-fg">Code source (MIT)</dt>
+                <dd className="text-sm text-fg-2 sm:text-end">
+                  <a
+                    href="https://github.com/Ayymer/carte-magazine-loire-atlantique"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={EXTERNAL_LINK_CLASS}
+                  >
+                    github.com/Ayymer/carte-magazine-loire-atlantique
+                  </a>
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <dt className="text-sm font-medium text-fg">Système de design</dt>
+                <dd className="text-sm text-fg-2 sm:text-end">
+                  <a
+                    href="https://design.how/systems/lime"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={EXTERNAL_LINK_CLASS}
+                  >
+                    Lime
+                  </a>{' '}
+                  (
+                  <a
+                    href="https://github.com/arla6ka/design.how"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={EXTERNAL_LINK_CLASS}
+                  >
+                    github.com/arla6ka/design.how
+                  </a>
+                  )
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <dt className="text-sm font-medium text-fg">Données territoriales</dt>
+                <dd className="text-sm leading-normal text-fg-2 sm:text-end">
+                  <strong className="font-semibold text-fg">INSEE 2023</strong> (populations
+                  légales) &amp;{' '}
+                  <strong className="font-semibold text-fg">IGN / Etalab · Admin Express</strong>{' '}
+                  (contours des 207 communes), sous Licence Ouverte 2.0.
+                </dd>
+              </div>
+            </dl>
+          </Card>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <h3 className="text-base font-semibold text-fg">Contenus éditoriaux</h3>
+            <p className="text-sm leading-normal text-fg-2">
+              Les articles, extraits, titres et photographies issus du magazine{' '}
+              <em className="italic text-fg">Loire-Atlantique</em> (#176–#195) restent la propriété
+              exclusive du{' '}
+              <strong className="font-semibold text-fg">Département de Loire-Atlantique</strong>, de
+              ses journalistes et de ses photographes (réutilisés uniquement dans le cadre de ce
+              prototype de recherche).
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <h3 className="text-base font-semibold text-fg">
+              Hébergement et confidentialité (RGPD)
+            </h3>
+            <p className="text-sm leading-normal text-fg-2">
+              Hébergé sur GitHub Pages (GitHub Inc., San Francisco, CA). Aucun cookie publicitaire,
+              aucun traceur analytique et aucune donnée personnelle collectée ; seule la préférence
+              de thème clair/sombre est enregistrée localement dans le navigateur (
+              <code className="font-mono text-sm text-fg">localStorage</code>).
+            </p>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }
