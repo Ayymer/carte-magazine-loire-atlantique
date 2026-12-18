@@ -16,6 +16,10 @@ import { formatNumberFr, type CorpusMetrics } from '@/data/corpus';
 import { cn } from '@/lib/lime/utils';
 
 const OBSERVATORY_URL = 'https://observatoire-mag44.aymericfremont.com/';
+const OFFICIAL_ARCHIVES_URL =
+  'https://www.loire-atlantique.fr/44/nos-magazines/tous-les-magazines-loire-atlantique/c_1340623';
+const LICENCE_OUVERTE_URL = 'https://www.data.gouv.fr/pages/legal/licences/etalab-2-0';
+const PUBLISHER_URL = 'https://aymericfremont.com';
 const EXTERNAL_LINK_CLASS =
   'font-medium text-fg underline decoration-line-strong underline-offset-4 transition-colors duration-(--dur-instant) hover:decoration-fg';
 
@@ -246,12 +250,34 @@ export function AboutView({ metrics, hasActivePlayer, onNavigate }: AboutViewPro
                 </dd>
               </div>
               <div className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <dt className="text-sm font-medium text-fg">Archives officielles du magazine</dt>
+                <dd className="text-sm text-fg-2 sm:text-end">
+                  <a
+                    href={OFFICIAL_ARCHIVES_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={EXTERNAL_LINK_CLASS}
+                  >
+                    loire-atlantique.fr (tous les magazines)
+                  </a>
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <dt className="text-sm font-medium text-fg">Données territoriales</dt>
                 <dd className="text-sm leading-normal text-fg-2 sm:text-end">
-                  <strong className="font-semibold text-fg">INSEE 2023</strong> (populations
-                  légales) &amp;{' '}
+                  <strong className="font-semibold text-fg">INSEE</strong> (populations légales
+                  2023, décret de décembre 2025 en vigueur au 1er janvier 2026) &amp;{' '}
                   <strong className="font-semibold text-fg">IGN / Etalab · Admin Express</strong>{' '}
-                  (contours des 207 communes), sous Licence Ouverte 2.0.
+                  (contours des 207 communes, consulté en décembre 2026), sous{' '}
+                  <a
+                    href={LICENCE_OUVERTE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={EXTERNAL_LINK_CLASS}
+                  >
+                    Licence Ouverte 2.0
+                  </a>
+                  .
                 </dd>
               </div>
             </dl>
@@ -260,26 +286,69 @@ export function AboutView({ metrics, hasActivePlayer, onNavigate }: AboutViewPro
 
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <h3 className="text-base font-semibold text-fg">Contenus éditoriaux</h3>
+            <h3 className="text-base font-semibold text-fg">
+              Contenus éditoriaux et demande de retrait
+            </h3>
             <p className="text-sm leading-normal text-fg-2">
               Les articles, extraits, titres et photographies issus du magazine{' '}
-              <em className="italic text-fg">Loire-Atlantique</em> (#176–#195) restent la propriété
-              exclusive du{' '}
+              <em className="italic text-fg">Loire-Atlantique</em> (#176–#195, publiés sur les{' '}
+              <a
+                href={OFFICIAL_ARCHIVES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={EXTERNAL_LINK_CLASS}
+              >
+                archives officielles du Département
+              </a>
+              ) restent la propriété exclusive du{' '}
               <strong className="font-semibold text-fg">Département de Loire-Atlantique</strong>, de
-              ses journalistes et de ses photographes (réutilisés uniquement dans le cadre de ce
-              prototype de recherche).
+              ses journalistes et de ses photographes. Ils sont présentés strictement dans le cadre
+              de ce prototype académique non indexé et non commercial, et seront retirés ou
+              restreints sans délai sur simple demande du Département de Loire-Atlantique ou de tout
+              ayant droit via{' '}
+              <a
+                href={PUBLISHER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={EXTERNAL_LINK_CLASS}
+              >
+                aymericfremont.com
+              </a>
+              .
             </p>
           </div>
 
           <div className="flex flex-col gap-1.5">
             <h3 className="text-base font-semibold text-fg">
-              Hébergement et confidentialité (RGPD)
+              Éditeur, hébergement et confidentialité (LCEN / RGPD)
             </h3>
             <p className="text-sm leading-normal text-fg-2">
-              Hébergé sur GitHub Pages (GitHub Inc., San Francisco, CA). Aucun cookie publicitaire,
-              aucun traceur analytique et aucune donnée personnelle collectée ; seule la préférence
-              de thème clair/sombre est enregistrée localement dans le navigateur (
-              <code className="font-mono text-sm text-fg">localStorage</code>).
+              <strong className="font-semibold text-fg">Éditeur et contact :</strong> Aymeric
+              Fremont (
+              <a
+                href={PUBLISHER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={EXTERNAL_LINK_CLASS}
+              >
+                aymericfremont.com
+              </a>
+              ).{' '}
+              <strong className="font-semibold text-fg">Hébergement :</strong> GitHub Inc., 88 Colin
+              P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (GitHub Pages).
+            </p>
+            <p className="text-sm leading-normal text-fg-2">
+              <strong className="font-semibold text-fg">
+                Aucun traceur analytique ni cookie publicitaire côté application
+              </strong>{' '}
+              ; seules la préférence de thème clair/sombre (
+              <code className="font-mono text-sm text-fg">localStorage</code>) et l’état de session
+              de l’interface carte (<code className="font-mono text-sm text-fg">sessionStorage</code>
+              ) sont enregistrés localement dans le navigateur.{' '}
+              <strong className="font-semibold text-fg">Données techniques standards :</strong>{' '}
+              GitHub Pages journalise les adresses IP à des fins de sécurité et de routage, et les
+              polices sont chargées depuis{' '}
+              <strong className="font-semibold text-fg">Google Fonts</strong>.
             </p>
           </div>
         </div>
